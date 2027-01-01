@@ -1,0 +1,66 @@
+<Page
+    x:Class="FynzBerryW10M.Pages.ChatPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="#0E1418">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Chat Header -->
+        <Grid Grid.Row="0" Background="#0089C9" Padding="12,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button Content="←" Background="Transparent" Foreground="White" FontSize="18" Click="BackBtn_Click" Padding="6,2" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0">
+                <TextBlock x:Name="ChatTitleText" Text="Chat" FontSize="16" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="ChatIdText" Text="" FontSize="11" Foreground="#E0F2FE" />
+            </StackPanel>
+            <Button Grid.Column="2" Content="PING!" Background="#B91C1C" Foreground="White" FontWeight="Bold" Click="PingBtn_Click" Padding="10,6" />
+        </Grid>
+
+        <!-- Messages -->
+        <ListView x:Name="MessagesList" Grid.Row="1" SelectionMode="None" Padding="10,8">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Padding" Value="0,3" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <Border HorizontalAlignment="{Binding Alignment}"
+                            Background="{Binding BubbleBackground}"
+                            CornerRadius="12"
+                            Padding="12,8"
+                            MaxWidth="290">
+                        <StackPanel>
+                            <TextBlock Text="{Binding SenderName}" FontSize="11" Foreground="#BAE6FD" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Text}" FontSize="14" Foreground="White" TextWrapping="Wrap" Margin="0,2,0,2" />
+                            <TextBlock Text="{Binding TimeText}" FontSize="10" Foreground="#CBD5E1" HorizontalAlignment="Right" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <!-- Input Bar -->
+        <Grid Grid.Row="2" Background="#151E24" Padding="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="MessageBox"
+                     PlaceholderText="Tulis pesan..."
+                     KeyDown="MessageBox_KeyDown" />
+            <Button Grid.Column="1" Content="Kirim" Background="#0089C9" Foreground="White" Margin="8,0,0,0" Click="SendBtn_Click" Padding="14,6" />
+        </Grid>
+    </Grid>
+</Page>

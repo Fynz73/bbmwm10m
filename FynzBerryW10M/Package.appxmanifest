@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  IgnorableNamespaces="uap">
+
+  <Identity
+    Name="FynzBerry.W10M.Native"
+    Publisher="CN=FynzBerryDev"
+    Version="1.0.0.0" />
+
+  <Properties>
+    <DisplayName>FynzBerry BBM</DisplayName>
+    <PublisherDisplayName>DevFynz</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.14393.0" MaxVersionTested="10.0.19041.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="id-ID" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App"
+      Executable="$targetnametoken$.exe"
+      EntryPoint="FynzBerryW10M.App">
+      <uap:VisualElements
+        DisplayName="FynzBerry BBM"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png"
+        Description="FynzBerry BBM Native C#/XAML untuk Windows 10 Mobile"
+        BackgroundColor="#0089C9">
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0089C9" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+  </Capabilities>
+</Package>
