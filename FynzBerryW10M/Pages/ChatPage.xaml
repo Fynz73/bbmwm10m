@@ -185,8 +185,16 @@
         <!-- Expandable Drawer -->
         <Grid Grid.Row="4" x:Name="BottomDrawer" Visibility="Collapsed" Background="#111827" Padding="10,12">
             <StackPanel x:Name="EmojiPanel" Visibility="Collapsed">
-                <TextBlock Text="EMOJI CEPAT" FontSize="11" Foreground="#94A3B8" FontWeight="Bold" Margin="2,0,0,8" />
-                <Grid>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="TabEmojiBtn" Grid.Column="0" Content="Emoji" Background="#0089C9" Foreground="White" HorizontalAlignment="Stretch" Margin="0,0,2,0" Click="MediaTab_Click" Tag="emoji" />
+                    <Button x:Name="TabStickerBtn" Grid.Column="1" Content="Sticker" Background="#1E293B" Foreground="#CBD5E1" HorizontalAlignment="Stretch" Margin="2,0,2,0" Click="MediaTab_Click" Tag="sticker" />
+                    <Button x:Name="TabGifBtn" Grid.Column="2" Content="GIF" Background="#1E293B" Foreground="#CBD5E1" HorizontalAlignment="Stretch" Margin="2,0,0,0" Click="MediaTab_Click" Tag="gif" />
+                </Grid>
+
+                <Grid x:Name="EmojiQuickGrid">
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
@@ -204,6 +212,19 @@
                     <Button Grid.Row="1" Grid.Column="4" Content="😎" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
                     <Button Grid.Row="1" Grid.Column="5" Content="✨" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
                 </Grid>
+
+                <GridView x:Name="RemoteMediaGrid" Visibility="Collapsed" Height="165" IsItemClickEnabled="True" ItemClick="RemoteMediaGrid_ItemClick">
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="4" /></ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                    <GridView.ItemTemplate>
+                        <DataTemplate>
+                            <Border Width="68" Height="68" Background="#1E293B" CornerRadius="8" Margin="3">
+                                <Image Source="{Binding ImageSource}" Stretch="Uniform" />
+                            </Border>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
             </StackPanel>
 
             <Grid x:Name="AttachPanel" Visibility="Collapsed">
@@ -212,7 +233,7 @@
                     <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Row="0" Grid.Column="0" HorizontalAlignment="Center" Margin="0,4">
-                    <Button Background="#7C3AED" Width="48" Height="48" Click="AttachInfo_Click" Tag="Galeri"><Viewbox Width="22" Height="22"><Path Data="M3,5 L21,5 L21,19 L3,19 Z M6,16 L10,11 L13,15 L16,12 L19,16 Z" Fill="White" /></Viewbox></Button>
+                    <Button Background="#7C3AED" Width="48" Height="48" Click="UploadGalleryBtn_Click"><Viewbox Width="22" Height="22"><Path Data="M3,5 L21,5 L21,19 L3,19 Z M6,16 L10,11 L13,15 L16,12 L19,16 Z" Fill="White" /></Viewbox></Button>
                     <TextBlock Text="Galeri" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,4,0,0" />
                 </StackPanel>
                 <StackPanel Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center" Margin="0,4">

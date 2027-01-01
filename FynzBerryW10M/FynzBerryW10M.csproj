@@ -42,6 +42,8 @@
     <Compile Include="Services\ProfileCache.cs" />
     <Compile Include="Services\RemoteAssetHelper.cs" />
     <Compile Include="Services\UpdateHelper.cs" />
+    <Compile Include="Services\MediaUploadHelper.cs" />
+    <Compile Include="Services\NotificationHelper.cs" />
     <Compile Include="Pages\RecoveryPage.xaml.cs">
       <DependentUpon>RecoveryPage.xaml</DependentUpon>
     </Compile>

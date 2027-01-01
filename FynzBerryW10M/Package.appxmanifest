@@ -8,7 +8,7 @@
   <Identity
     Name="FynzBerry.W10M.Native"
     Publisher="CN=FynzBerryDev"
-    Version="1.6.0.14" />
+    Version="1.6.0.21" />
 
   <mp:PhoneIdentity PhoneProductId="6c4a8a41-9b10-4d3e-8e65-82b2d83a1010" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 
@@ -35,13 +35,14 @@
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png"
         Description="FynzBerry BBM Native C#/XAML untuk Windows 10 Mobile"
-        BackgroundColor="#0089C9">
-        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0089C9" />
+        BackgroundColor="transparent">
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0E1418" />
       </uap:VisualElements>
     </Application>
   </Applications>
 
   <Capabilities>
     <Capability Name="internetClient" />
+    <DeviceCapability Name="microphone" />
   </Capabilities>
 </Package>

@@ -7,13 +7,33 @@ using Windows.Storage;
 
 namespace FynzBerryW10M.Services
 {
+    public class RemoteAssetItem
+    {
+        public string Path { get; set; }
+        public string Name { get; set; }
+        public string Folder { get; set; }
+        public string Url { get; set; }
+    }
+
     public static class RemoteAssetHelper
     {
         public const string ManifestUrl = "https://fynz-assets.farensme6.workers.dev/assets_manifest.json";
         private static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         private static readonly Dictionary<string, string> PathToUrl = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, List<RemoteAssetItem>> ByFolder = new Dictionary<string, List<RemoteAssetItem>>(StringComparer.OrdinalIgnoreCase);
+        private static string _baseUrl = "";
+
         public static int TotalAssets => PathToUrl.Count;
         public static string LastStatus { get; private set; } = "Belum disinkronkan";
+
+        static RemoteAssetHelper()
+        {
+            try
+            {
+                Client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "FynzBerryW10M/1.6.0.21");
+            }
+            catch { }
+        }
 
         public static async Task SyncManifestAsync()
         {
@@ -26,16 +46,16 @@ namespace FynzBerryW10M.Services
                     return;
                 }
                 await LocalCache.WriteAsync("assets_manifest", raw);
-                ParseManifest(raw);
-                LastStatus = "Terhubung (" + PathToUrl.Count + " aset)";
+                int count = ParseManifest(raw);
+                LastStatus = "Terhubung (" + count + " aset)";
             }
             catch (Exception ex)
             {
                 string cached = await LocalCache.ReadAsync("assets_manifest");
                 if (!string.IsNullOrWhiteSpace(cached))
                 {
-                    ParseManifest(cached);
-                    LastStatus = "Cache lokal (" + PathToUrl.Count + " aset)";
+                    int count = ParseManifest(cached);
+                    LastStatus = "Cache lokal (" + count + " aset)";
                 }
                 else
                 {
@@ -44,63 +64,102 @@ namespace FynzBerryW10M.Services
             }
         }
 
-        private static void ParseManifest(string raw)
+        public static int ParseManifest(string raw)
         {
             try
             {
+                PathToUrl.Clear();
+                ByFolder.Clear();
+
                 string t = raw.Trim();
+                var root = JsonObject.Parse(t);
+
+                _baseUrl = "";
+                if (root.ContainsKey("baseUrl") && root["baseUrl"].ValueType == JsonValueType.String)
+                    _baseUrl = root.GetNamedString("baseUrl").Trim().TrimEnd('/');
+
+                // Format utama FynzBerry: { "baseUrl": "...", "assets": { "gif": [...], "sticker": [...], "emoji": [...] } }
+                if (root.ContainsKey("assets") && root["assets"].ValueType == JsonValueType.Object)
+                {
+                    var assetsObj = root.GetNamedObject("assets");
+                    foreach (var folderKv in assetsObj)
+                    {
+                        string folder = folderKv.Key.Trim().ToLowerInvariant();
+                        if (folderKv.Value.ValueType != JsonValueType.Array) continue;
+                        var arr = folderKv.Value.GetArray();
+                        var list = new List<RemoteAssetItem>();
+
+                        foreach (var elem in arr)
+                        {
+                            if (elem.ValueType != JsonValueType.Object) continue;
+                            var item = elem.GetObject();
+                            string path = item.ContainsKey("path") && item["path"].ValueType == JsonValueType.String
+                                ? item.GetNamedString("path").Trim().TrimStart('/')
+                                : "";
+                            string url = item.ContainsKey("url") && item["url"].ValueType == JsonValueType.String
+                                ? item.GetNamedString("url").Trim()
+                                : "";
+
+                            if (string.IsNullOrEmpty(path)) continue;
+                            if (string.IsNullOrEmpty(url) && !string.IsNullOrEmpty(_baseUrl))
+                                url = _baseUrl + "/" + path;
+
+                            if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                                url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                            {
+                                PathToUrl[path] = url;
+                                string name = path.Contains("/") ? path.Substring(path.LastIndexOf('/') + 1) : path;
+                                list.Add(new RemoteAssetItem { Path = path, Name = name, Folder = folder, Url = url });
+                            }
+                        }
+
+                        if (list.Count > 0)
+                            ByFolder[folder] = list;
+                    }
+                    return PathToUrl.Count;
+                }
+
+                // Fallback: array root langsung
                 if (t.StartsWith("["))
                 {
-                    ParseArray(JsonArray.Parse(t));
-                    return;
-                }
-                var root = JsonObject.Parse(t);
-                foreach (var kv in root)
-                {
-                    if (kv.Value.ValueType == JsonValueType.String)
-                    {
-                        string v = kv.Value.GetString();
-                        if (v.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                            PathToUrl[kv.Key] = v;
-                    }
-                    else if (kv.Value.ValueType == JsonValueType.Object)
-                    {
-                        var sub = kv.Value.GetObject();
-                        foreach (var sk in sub)
-                        {
-                            if (sk.Value.ValueType == JsonValueType.String)
-                                PathToUrl[kv.Key + "/" + sk.Key] = sk.Value.GetString();
-                            else if (sk.Value.ValueType == JsonValueType.Array)
-                                ParseArray(sk.Value.GetArray());
-                        }
-                    }
-                    else if (kv.Value.ValueType == JsonValueType.Array)
-                    {
-                        ParseArray(kv.Value.GetArray());
-                    }
+                    ParseFlatArray(JsonArray.Parse(t), "misc");
                 }
             }
             catch { }
+            return PathToUrl.Count;
         }
 
-        private static void ParseArray(JsonArray arr)
+        private static void ParseFlatArray(JsonArray arr, string folder)
         {
-            foreach (var item in arr)
+            var list = new List<RemoteAssetItem>();
+            foreach (var elem in arr)
             {
-                if (item.ValueType != JsonValueType.Object) continue;
-                var o = item.GetObject();
-                string path = o.ContainsKey("path") && o["path"].ValueType == JsonValueType.String ? o.GetNamedString("path") :
-                              o.ContainsKey("name") && o["name"].ValueType == JsonValueType.String ? o.GetNamedString("name") : "";
-                string url = o.ContainsKey("url") && o["url"].ValueType == JsonValueType.String ? o.GetNamedString("url") : "";
+                if (elem.ValueType != JsonValueType.Object) continue;
+                var o = elem.GetObject();
+                string path = o.ContainsKey("path") && o["path"].ValueType == JsonValueType.String ? o.GetNamedString("path").Trim().TrimStart('/') : "";
+                string url = o.ContainsKey("url") && o["url"].ValueType == JsonValueType.String ? o.GetNamedString("url").Trim() : "";
+                if (string.IsNullOrEmpty(url) && !string.IsNullOrEmpty(_baseUrl) && !string.IsNullOrEmpty(path))
+                    url = _baseUrl + "/" + path;
                 if (!string.IsNullOrEmpty(path) && !string.IsNullOrEmpty(url))
+                {
                     PathToUrl[path] = url;
+                    list.Add(new RemoteAssetItem { Path = path, Name = path, Folder = folder, Url = url });
+                }
             }
+            if (list.Count > 0) ByFolder[folder] = list;
+        }
+
+        public static List<RemoteAssetItem> ListByFolder(string folder)
+        {
+            if (ByFolder.TryGetValue(folder.ToLowerInvariant(), out var list))
+                return list;
+            return new List<RemoteAssetItem>();
         }
 
         public static string GetUrl(string path)
         {
             if (string.IsNullOrWhiteSpace(path)) return "";
-            if (PathToUrl.TryGetValue(path, out var url)) return url;
+            if (PathToUrl.TryGetValue(path.TrimStart('/'), out var url)) return url;
             foreach (var kv in PathToUrl)
             {
                 if (kv.Key.EndsWith(path, StringComparison.OrdinalIgnoreCase))

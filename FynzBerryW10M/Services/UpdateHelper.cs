@@ -18,14 +18,15 @@ namespace FynzBerryW10M.Services
 
     public static class UpdateHelper
     {
-        public const string CURRENT_VERSION = "1.6.0.14";
+        public const string CURRENT_VERSION = "1.6.0.21";
         public const string GITHUB_LATEST_API = "https://api.github.com/repos/Fynz73/bbmwm10m/releases/latest";
         public const string CURRENT_CHANGELOG =
-            "• Fix force close saat membuka Story (hapus CornerRadius pada Button yang tidak didukung W10M 14393).\n" +
-            "• Fix video tidak bisa diputar (Google Drive video kini memakai export=download, bukan thumbnail JPEG).\n" +
-            "• Header chat: tombol PING! dipindah ke menu titik tiga (⋮) + ikon Call SVG baru (Panggilan Suara / Video).\n" +
-            "• Menu titik tiga (⋮) lengkap di Profil Grup & Profil Channel.\n" +
-            "• Channel diperbaiki membaca node /channel_posts/{id} dan hanya admin/pembuat channel yang bisa memposting.";
+            "• Background logo aplikasi dibuat transparan (RGBA) & splash dark theme.\n" +
+            "• Profil disamakan aplikasi utama: banner/cover foto, avatar bulat, upload foto profil & banner, Status Ketersediaan, PIN BBM dengan ikon SVG Salin / QR Code / Share, Lokasi, Link/Bio, serta sub-tab Feed & Archive Story.\n" +
+            "• Tab Grup dan Channel dipisahkan sepenuhnya.\n" +
+            "• Asset server diperbaiki sesuai RemoteAssetManager.kt (baseUrl + assets.{folder}[]), sehingga semua stiker, GIF, dan emoji tampil.\n" +
+            "• Upload media (Foto/Video/Audio) berfungsi di Profil, Feed, Story, dan Chat via FileOpenPicker + DriveBridge endpoint.\n" +
+            "• Voice Note (VN) nyata dengan MediaCapture, signaling Call/Video Call ke node /calls, dan notifikasi toast untuk Pesan, PING!!!, serta Panggilan masuk.";
 
         public static async Task<UpdateInfo> CheckUpdateAsync()
         {

@@ -5,6 +5,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Data.Json;
+using Windows.Media.Capture;
+using Windows.Media.MediaProperties;
+using Windows.Storage;
 using Windows.System;
 using Windows.UI;
 using Windows.UI.Text;
@@ -27,6 +30,16 @@ namespace FynzBerryW10M.Pages
         private bool _isChannel = false;
         private bool _isChannelAdmin = false;
         private JsonObject _channelMeta = null;
+        private MediaCapture _mediaCapture = null;
+        private StorageFile _vnFile = null;
+        private bool _isRecordingVn = false;
+        private string _activeMediaTab = "emoji";
+        private class RemoteAssetView
+        {
+            public string Url { get; set; }
+            public string Kind { get; set; }
+            public ImageSource ImageSource { get; set; }
+        }
         private string _replyId = "";
         private string _replySender = "";
         private string _replyText = "";
@@ -146,6 +159,10 @@ namespace FynzBerryW10M.Pages
                 log.SetNamedValue("targetId", JsonValue.CreateStringValue(_chatId));
                 log.SetNamedValue("type", JsonValue.CreateStringValue(kind));
                 log.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
+                string callId = "call_" + now + "_" + SessionStore.Pin;
+                log.SetNamedValue("receiverPin", JsonValue.CreateStringValue(_peerPin ?? ""));
+                log.SetNamedValue("status", JsonValue.CreateStringValue("ringing"));
+                await RestClient.PutAsync(FirebaseConfig.URL_MAIN + "/calls/" + callId + ".json", log.Stringify());
                 await RestClient.PostAsync(FirebaseConfig.URL_MAIN + "/call_logs.json", log.Stringify());
                 await new ContentDialog
                 {
@@ -364,6 +381,78 @@ namespace FynzBerryW10M.Pages
             EmojiPanel.Visibility = Visibility.Collapsed;
         }
 
+        private void MediaTab_Click(object sender, RoutedEventArgs e)
+        {
+            _activeMediaTab = (sender as Button)?.Tag as string ?? "emoji";
+            TabEmojiBtn.Background = new SolidColorBrush(_activeMediaTab == "emoji" ? Color.FromArgb(255, 0, 137, 201) : Color.FromArgb(255, 30, 41, 59));
+            TabStickerBtn.Background = new SolidColorBrush(_activeMediaTab == "sticker" ? Color.FromArgb(255, 0, 137, 201) : Color.FromArgb(255, 30, 41, 59));
+            TabGifBtn.Background = new SolidColorBrush(_activeMediaTab == "gif" ? Color.FromArgb(255, 0, 137, 201) : Color.FromArgb(255, 30, 41, 59));
+
+            if (_activeMediaTab == "emoji")
+            {
+                EmojiQuickGrid.Visibility = Visibility.Visible;
+                RemoteMediaGrid.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                EmojiQuickGrid.Visibility = Visibility.Collapsed;
+                RemoteMediaGrid.Visibility = Visibility.Visible;
+                var items = RemoteAssetHelper.ListByFolder(_activeMediaTab)
+                    .Take(40)
+                    .Select(a => new RemoteAssetView { Url = a.Url, Kind = _activeMediaTab, ImageSource = MediaHelper.ToImageSource(a.Url) })
+                    .ToList();
+                RemoteMediaGrid.ItemsSource = items;
+            }
+        }
+
+        private async void RemoteMediaGrid_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            var av = e.ClickedItem as RemoteAssetView;
+            if (av == null || string.IsNullOrEmpty(av.Url)) return;
+            BottomDrawer.Visibility = Visibility.Collapsed;
+            await SendMediaAsync(av.Url, av.Kind, av.Kind == "gif" ? "GIF" : "Stiker");
+        }
+
+        private async void UploadGalleryBtn_Click(object sender, RoutedEventArgs e)
+        {
+            BottomDrawer.Visibility = Visibility.Collapsed;
+            var file = await MediaUploadHelper.PickMediaAsync();
+            if (file == null) return;
+            var res = await MediaUploadHelper.UploadFileAsync(file, "chat_" + SessionStore.Pin);
+            if (!res.Ok)
+            {
+                await new ContentDialog { Title = "Gagal Upload", Content = new TextBlock { Text = res.Error, TextWrapping = TextWrapping.Wrap }, SecondaryButtonText = "Tutup" }.ShowAsync();
+                return;
+            }
+            string kind = res.MimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ? "video" : (res.MimeType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ? "audio" : "image");
+            await SendMediaAsync(res.Url, kind, "");
+        }
+
+        private async Task SendMediaAsync(string url, string kind, string caption)
+        {
+            if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(_chatId)) return;
+            if (_isChannel && !_isChannelAdmin) return;
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var payload = new JsonObject();
+            payload.SetNamedValue("senderPin", JsonValue.CreateStringValue(SessionStore.Pin));
+            payload.SetNamedValue("senderName", JsonValue.CreateStringValue(SessionStore.Name));
+            payload.SetNamedValue("type", JsonValue.CreateStringValue(kind));
+            payload.SetNamedValue("text", JsonValue.CreateStringValue(caption ?? ""));
+            if (kind == "video") payload.SetNamedValue("videoUrl", JsonValue.CreateStringValue(url));
+            else if (kind == "audio") payload.SetNamedValue("audioUrl", JsonValue.CreateStringValue(url));
+            else if (kind == "sticker") payload.SetNamedValue("stickerUrl", JsonValue.CreateStringValue(url));
+            else if (kind == "gif") payload.SetNamedValue("gifUrl", JsonValue.CreateStringValue(url));
+            else payload.SetNamedValue("imageUrl", JsonValue.CreateStringValue(url));
+            payload.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
+
+            string postUrl = _isChannel
+                ? (FirebaseConfig.URL_MAIN + "/channel_posts/" + FirebaseConfig.EncodePath(_chatId) + ".json")
+                : (FirebaseConfig.MessagesBaseUrl(_chatId) + ".json");
+            await RestClient.PostAsync(postUrl, payload.Stringify());
+            _lastSignature = "";
+            await LoadMessagesAsync();
+        }
+
         private void EmojiPick_Click(object sender, RoutedEventArgs e)
         {
             string emoji = (sender as Button)?.Content?.ToString() ?? "";
@@ -448,15 +537,53 @@ namespace FynzBerryW10M.Pages
 
         private async void SendOrVnBtn_Click(object sender, RoutedEventArgs e)
         {
-            if (!string.IsNullOrWhiteSpace(MessageBox.Text))
+            if (!string.IsNullOrWhiteSpace(MessageBox.Text) && !_isRecordingVn)
+            {
                 await SendTextAsync(MessageBox.Text);
-            else
-                await new ContentDialog
+                return;
+            }
+            if (!_isRecordingVn)
+            {
+                try
                 {
-                    Title = "Pesan Suara (VN)",
-                    Content = new TextBlock { Text = "Perekaman VN langsung di W10M sedang disiapkan.", TextWrapping = TextWrapping.Wrap },
-                    SecondaryButtonText = "Tutup"
-                }.ShowAsync();
+                    _mediaCapture = new MediaCapture();
+                    var settings = new MediaCaptureInitializationSettings { StreamingCaptureMode = StreamingCaptureMode.Audio };
+                    await _mediaCapture.InitializeAsync(settings);
+                    _vnFile = await ApplicationData.Current.TemporaryFolder.CreateFileAsync("vn_" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + ".m4a", CreationCollisionOption.ReplaceExisting);
+                    await _mediaCapture.StartRecordToStorageFileAsync(MediaEncodingProfile.CreateM4a(AudioEncodingQuality.Low), _vnFile);
+                    _isRecordingVn = true;
+                    SendOrVnBtn.Background = new SolidColorBrush(Color.FromArgb(255, 220, 38, 38));
+                    MessageBox.PlaceholderText = "Merekam VN... ketuk tombol merah untuk kirim";
+                }
+                catch
+                {
+                    _isRecordingVn = false;
+                    await new ContentDialog
+                    {
+                        Title = "Pesan Suara (VN)",
+                        Content = new TextBlock { Text = "Mikrofon tidak tersedia atau izin ditolak di perangkat/emulator ini. Anda tetap bisa mengirim file audio lewat menu Galeri.", TextWrapping = TextWrapping.Wrap },
+                        SecondaryButtonText = "Tutup"
+                    }.ShowAsync();
+                }
+            }
+            else
+            {
+                _isRecordingVn = false;
+                SendOrVnBtn.Background = new SolidColorBrush(Color.FromArgb(255, 0, 137, 201));
+                MessageBox.PlaceholderText = "Enter a message";
+                try
+                {
+                    await _mediaCapture.StopRecordAsync();
+                    _mediaCapture.Dispose();
+                    _mediaCapture = null;
+                    if (_vnFile != null)
+                    {
+                        var res = await MediaUploadHelper.UploadFileAsync(_vnFile, "vn_" + SessionStore.Pin);
+                        if (res.Ok) await SendMediaAsync(res.Url, "audio", "Pesan Suara (VN)");
+                    }
+                }
+                catch { }
+            }
         }
 
         private async Task LoadMessagesAsync()

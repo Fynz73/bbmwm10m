@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Data.Json;
 using Windows.System;
 using Windows.UI;
@@ -18,12 +19,18 @@ namespace FynzBerryW10M.Pages
     {
         private DispatcherTimer _syncTimer;
         private bool _syncing = false;
+        private bool _updatingProfileUi = false;
         private string _sigChats = "";
         private string _sigStories = "";
         private string _sigFeeds = "";
         private string _sigContacts = "";
         private string _sigChannels = "";
         private static bool _updateCheckedOnce = false;
+        private static long _lastNotifChatTs = 0;
+        private static string _lastNotifCallId = "";
+
+        private List<FeedItem> _allFeeds = new List<FeedItem>();
+        private List<StoryItem> _allStories = new List<StoryItem>();
 
         public MainPage()
         {
@@ -34,12 +41,9 @@ namespace FynzBerryW10M.Pages
         {
             base.OnNavigatedTo(e);
             PopulateStation();
-            // 1. Render instan dari cache internal (0ms tanpa tunggu internet)
             await ProfileCache.LoadFromDiskAsync();
             UpdateMyProfileUi();
             await LoadAllFromCacheAsync();
-
-            // 2. Sinkron diam-diam di background & hanya update UI jika ada data baru
             await SyncAllQuietAsync();
 
             if (_syncTimer == null)
@@ -58,8 +62,14 @@ namespace FynzBerryW10M.Pages
 
         private async Task LoadAllFromCacheAsync()
         {
+            string cAsset = await LocalCache.ReadAsync("assets_manifest");
+            if (!string.IsNullOrEmpty(cAsset))
+            {
+                int cnt = RemoteAssetHelper.ParseManifest(cAsset);
+                AssetStatusText.Text = "Asset server: Cache lokal (" + cnt + " aset)";
+            }
             string cChats = await LocalCache.ReadAsync("chats");
-            if (!string.IsNullOrEmpty(cChats)) { _sigChats = LocalCache.Signature(cChats); RenderChats(cChats); }
+            if (!string.IsNullOrEmpty(cChats)) { _sigChats = LocalCache.Signature(cChats); RenderChats(cChats, false); }
             string cStories = await LocalCache.ReadAsync("stories");
             if (!string.IsNullOrEmpty(cStories)) { _sigStories = LocalCache.Signature(cStories); RenderStories(cStories); }
             string cFeeds = await LocalCache.ReadAsync("feeds");
@@ -78,12 +88,15 @@ namespace FynzBerryW10M.Pages
             {
                 bool profChanged = await ProfileCache.SyncRemoteAsync();
                 if (profChanged) UpdateMyProfileUi();
-                if (RemoteAssetHelper.TotalAssets == 0)
+
+                if (RemoteAssetHelper.TotalAssets <= 1)
                 {
                     await RemoteAssetHelper.SyncManifestAsync();
                     AssetStatusText.Text = "Asset server: " + RemoteAssetHelper.LastStatus;
                 }
-                await Task.WhenAll(LoadChatsAsync(), LoadStoriesAsync(), LoadFeedAsync(), LoadContactsAsync(), LoadGroupsAndChannelsAsync());
+
+                await Task.WhenAll(LoadChatsAsync(), LoadStoriesAsync(), LoadFeedAsync(), LoadContactsAsync(), LoadGroupsAndChannelsAsync(), CheckIncomingCallsAsync());
+
                 if (!_updateCheckedOnce)
                 {
                     _updateCheckedOnce = true;
@@ -98,31 +111,182 @@ namespace FynzBerryW10M.Pages
             finally { _syncing = false; }
         }
 
-        private void UpdateMyProfileUi()
+        private async Task CheckIncomingCallsAsync()
         {
-            var me = ProfileCache.Get(SessionStore.Pin);
-            string name = me != null && !string.IsNullOrEmpty(me.Name) ? me.Name : SessionStore.Name;
-            SessionStore.Name = name;
-            HeaderSub.Text = name + " • PIN: " + SessionStore.Pin;
-            ProfileNameText.Text = name;
-            ProfilePinText.Text = "PIN: " + SessionStore.Pin;
-            MyInitialText.Text = string.IsNullOrEmpty(name) ? "F" : name.Substring(0, 1).ToUpperInvariant();
-            ProfileCoinsText.Text = "Koin: " + (me != null ? me.Coins.ToString("N0") : "0");
-            BioBox.Text = me != null && !string.IsNullOrEmpty(me.Bio) ? me.Bio : SessionStore.Bio;
-            string st = me != null && !string.IsNullOrEmpty(me.Status) ? me.Status : SessionStore.Status;
-            for (int i = 0; i < StatusCombo.Items.Count; i++)
+            try
             {
-                if (string.Equals(StatusCombo.Items[i]?.ToString(), st, StringComparison.OrdinalIgnoreCase))
+                string raw = await RestClient.GetAsync(FirebaseConfig.URL_MAIN + "/calls.json");
+                if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null") return;
+                var root = JsonObject.Parse(raw);
+                long cutoff = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 60000;
+                foreach (var kv in root)
                 {
-                    StatusCombo.SelectedIndex = i;
-                    break;
+                    if (kv.Value.ValueType != JsonValueType.Object) continue;
+                    var o = kv.Value.GetObject();
+                    string receiver = GetStr(o, "receiverPin", GetStr(o, "targetPin", "")).Trim().ToUpperInvariant();
+                    string status = GetStr(o, "status", "").ToLowerInvariant();
+                    long ts = GetLong(o, "timestamp", 0);
+                    if (receiver == SessionStore.Pin && status == "ringing" && ts >= cutoff && kv.Key != _lastNotifCallId)
+                    {
+                        _lastNotifCallId = kv.Key;
+                        string callerName = GetStr(o, "callerName", GetStr(o, "callerPin", "Teman"));
+                        string callType = GetStr(o, "type", "voice");
+                        NotificationHelper.ShowCallNotif(callerName, callType);
+                        var res = await new ContentDialog
+                        {
+                            Title = (callType.Contains("video") ? "Panggilan Video Masuk" : "Panggilan Suara Masuk"),
+                            Content = new TextBlock { Text = "Dari: " + callerName, TextWrapping = TextWrapping.Wrap },
+                            PrimaryButtonText = "Terima",
+                            SecondaryButtonText = "Tolak"
+                        }.ShowAsync();
+                        string nextStatus = res == ContentDialogResult.Primary ? "accepted" : "rejected";
+                        await RestClient.PatchAsync(FirebaseConfig.URL_MAIN + "/calls/" + FirebaseConfig.EncodePath(kv.Key) + ".json", "{\"status\":\"" + nextStatus + "\"}");
+                        break;
+                    }
                 }
             }
-            if (me != null && !string.IsNullOrEmpty(me.PhotoUrl))
-                MyAvatarImage.Source = MediaHelper.ToImageSource(me.PhotoUrl);
+            catch { }
         }
 
+        private void UpdateMyProfileUi()
+        {
+            _updatingProfileUi = true;
+            try
+            {
+                var me = ProfileCache.Get(SessionStore.Pin);
+                string name = me != null && !string.IsNullOrEmpty(me.Name) ? me.Name : SessionStore.Name;
+                SessionStore.Name = name;
+                HeaderSub.Text = name + " • PIN: " + SessionStore.Pin;
+                ProfileNameText.Text = name;
+                ProfilePinText.Text = "PIN: " + SessionStore.Pin;
+                MyInitialText.Text = string.IsNullOrEmpty(name) ? "F" : name.Substring(0, 1).ToUpperInvariant();
+                ProfileCoinsText.Text = "Koin: " + (me != null ? me.Coins.ToString("N0") : "0");
+                BioBox.Text = me != null && !string.IsNullOrEmpty(me.Bio) ? me.Bio : SessionStore.Bio;
 
+                string st = me != null && !string.IsNullOrEmpty(me.Status) ? me.Status : SessionStore.Status;
+                for (int i = 0; i < StatusCombo.Items.Count; i++)
+                {
+                    if (string.Equals(StatusCombo.Items[i]?.ToString(), st, StringComparison.OrdinalIgnoreCase))
+                    {
+                        StatusCombo.SelectedIndex = i;
+                        break;
+                    }
+                }
+
+                if (me != null && !string.IsNullOrEmpty(me.PhotoUrl))
+                {
+                    var img = MediaHelper.ToImageSource(me.PhotoUrl);
+                    MyAvatarBrush.ImageSource = img;
+                    MyInitialText.Visibility = img == null ? Visibility.Visible : Visibility.Collapsed;
+                }
+            }
+            finally { _updatingProfileUi = false; }
+
+            // Muat coverUrl & location dari node profil lengkap
+            _ = LoadMyExtraProfileAsync();
+        }
+
+        private async Task LoadMyExtraProfileAsync()
+        {
+            try
+            {
+                string raw = await RestClient.GetAsync(FirebaseConfig.URL_PROFILE + "/profiles/" + FirebaseConfig.EncodePath(SessionStore.Pin) + ".json");
+                if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null") return;
+                var o = JsonObject.Parse(raw);
+                string cover = GetStr(o, "coverUrl", GetStr(o, "bannerUrl", ""));
+                if (!string.IsNullOrEmpty(cover))
+                    MyCoverImage.Source = MediaHelper.ToImageSource(cover);
+                string loc = GetStr(o, "location", GetStr(o, "city", ""));
+                if (!string.IsNullOrEmpty(loc))
+                    ProfileLocationText.Text = loc;
+            }
+            catch { }
+        }
+
+        private async void UploadAvatarBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var file = await MediaUploadHelper.PickImageAsync();
+            if (file == null) return;
+            ProfileStatusText.Text = "Mengunggah foto profil...";
+            var res = await MediaUploadHelper.UploadFileAsync(file, "avatar_" + SessionStore.Pin);
+            if (!res.Ok) { ProfileStatusText.Text = res.Error; return; }
+            var obj = new JsonObject();
+            obj.SetNamedValue("photoUrl", JsonValue.CreateStringValue(res.Url));
+            await RestClient.PatchAsync(FirebaseConfig.URL_PROFILE + "/profiles/" + FirebaseConfig.EncodePath(SessionStore.Pin) + ".json", obj.Stringify());
+            MyAvatarBrush.ImageSource = MediaHelper.ToImageSource(res.Url);
+            MyInitialText.Visibility = Visibility.Collapsed;
+            ProfileStatusText.Text = "Foto profil berhasil diperbarui.";
+        }
+
+        private async void UploadCoverBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var file = await MediaUploadHelper.PickImageAsync();
+            if (file == null) return;
+            ProfileStatusText.Text = "Mengunggah banner profil...";
+            var res = await MediaUploadHelper.UploadFileAsync(file, "cover_" + SessionStore.Pin);
+            if (!res.Ok) { ProfileStatusText.Text = res.Error; return; }
+            var obj = new JsonObject();
+            obj.SetNamedValue("coverUrl", JsonValue.CreateStringValue(res.Url));
+            await RestClient.PatchAsync(FirebaseConfig.URL_PROFILE + "/profiles/" + FirebaseConfig.EncodePath(SessionStore.Pin) + ".json", obj.Stringify());
+            MyCoverImage.Source = MediaHelper.ToImageSource(res.Url);
+            ProfileStatusText.Text = "Banner profil berhasil diperbarui.";
+        }
+
+        private async void StatusCombo_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingProfileUi) return;
+            string status = StatusCombo.SelectedItem?.ToString() ?? "Ada";
+            SessionStore.Status = status;
+            var obj = new JsonObject();
+            obj.SetNamedValue("status", JsonValue.CreateStringValue(status));
+            await RestClient.PatchAsync(FirebaseConfig.URL_PROFILE + "/profiles/" + FirebaseConfig.EncodePath(SessionStore.Pin) + ".json", obj.Stringify());
+        }
+
+        private void CopyPinBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var dp = new DataPackage();
+            dp.SetText(SessionStore.Pin);
+            Clipboard.SetContent(dp);
+            ProfileStatusText.Text = "PIN " + SessionStore.Pin + " disalin.";
+        }
+
+        private async void QrPinBtn_Click(object sender, RoutedEventArgs e)
+        {
+            string qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=" + Uri.EscapeDataString("fynzberry://pin/" + SessionStore.Pin);
+            var panel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            panel.Children.Add(new Image { Source = MediaHelper.ToImageSource(qrUrl), Width = 200, Height = 200, Margin = new Thickness(0, 0, 0, 10) });
+            panel.Children.Add(new TextBlock { Text = "PIN BBM: " + SessionStore.Pin, FontWeight = Windows.UI.Text.FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, FontSize = 15 });
+            panel.Children.Add(new TextBlock { Text = "Pindai QR ini dari aplikasi FynzBerry untuk menambah teman.", TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0) });
+            await new ContentDialog { Title = "QR Code PIN", Content = panel, SecondaryButtonText = "Tutup" }.ShowAsync();
+        }
+
+        private void SharePinBtn_Click(object sender, RoutedEventArgs e)
+        {
+            string shareText = "Tambahkan PIN FynzBerry BBM saya: " + SessionStore.Pin + " (" + SessionStore.Name + ")";
+            var dp = new DataPackage();
+            dp.SetText(shareText);
+            Clipboard.SetContent(dp);
+            ProfileStatusText.Text = "Teks bagikan PIN disalin ke papan klip.";
+        }
+
+        private void ProfTab_Click(object sender, RoutedEventArgs e)
+        {
+            string tag = (sender as Button)?.Tag as string ?? "feed";
+            bool isFeed = tag == "feed";
+            MyProfileFeedList.Visibility = isFeed ? Visibility.Visible : Visibility.Collapsed;
+            MyArchiveStoryGrid.Visibility = isFeed ? Visibility.Collapsed : Visibility.Visible;
+            ProfFeedTabBtn.Foreground = new SolidColorBrush(isFeed ? Color.FromArgb(255, 56, 189, 248) : Color.FromArgb(255, 148, 163, 184));
+            ProfArchiveTabBtn.Foreground = new SolidColorBrush(!isFeed ? Color.FromArgb(255, 56, 189, 248) : Color.FromArgb(255, 148, 163, 184));
+        }
+
+        private void ArchiveStory_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            var story = e.ClickedItem as StoryItem;
+            if (story == null) return;
+            StoryViewerPage.PendingSlides = story.Slides != null && story.Slides.Count > 0 ? story.Slides : new List<StorySlide>();
+            if (StoryViewerPage.PendingSlides.Count > 0)
+                Frame.Navigate(typeof(StoryViewerPage));
+        }
 
         private void ContactsGrid_SizeChanged(object sender, SizeChangedEventArgs e)
         {
@@ -140,12 +304,13 @@ namespace FynzBerryW10M.Pages
             if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null") return;
             string sig = LocalCache.Signature(raw);
             if (sig == _sigChats) return;
+            bool isRefresh = !string.IsNullOrEmpty(_sigChats);
             _sigChats = sig;
             await LocalCache.WriteAsync("chats", raw);
-            RenderChats(raw);
+            RenderChats(raw, isRefresh);
         }
 
-        private void RenderChats(string raw)
+        private void RenderChats(string raw, bool notifyNew)
         {
             string myPin = SessionStore.Pin;
             var list = new List<ChatItem>();
@@ -208,7 +373,18 @@ namespace FynzBerryW10M.Pages
             }
             catch { }
 
-            ChatsList.ItemsSource = list.OrderByDescending(x => x.Timestamp).ToList();
+            var ordered = list.OrderByDescending(x => x.Timestamp).ToList();
+            ChatsList.ItemsSource = ordered;
+
+            if (ordered.Count > 0)
+            {
+                var top = ordered[0];
+                if (notifyNew && _lastNotifChatTs > 0 && top.Timestamp > _lastNotifChatTs)
+                {
+                    NotificationHelper.ShowMessageNotif(top.Title, top.LastMessage);
+                }
+                if (top.Timestamp > _lastNotifChatTs) _lastNotifChatTs = top.Timestamp;
+            }
         }
 
         private async Task LoadStoriesAsync()
@@ -224,7 +400,6 @@ namespace FynzBerryW10M.Pages
 
         private void RenderStories(string raw)
         {
-
             var rawItems = new List<KeyValuePair<string, JsonObject>>();
             try
             {
@@ -250,6 +425,7 @@ namespace FynzBerryW10M.Pages
                 }
 
                 var cards = new List<StoryItem>();
+                var myArchive = new List<StoryItem>();
                 foreach (var entry in grouped.Take(20))
                 {
                     var prof = ProfileCache.Get(entry.Key);
@@ -283,13 +459,12 @@ namespace FynzBerryW10M.Pages
                     }
 
                     var latestSlide = slides[slides.Count - 1];
-                    string displayTitle = slides.Count > 1 ? latestSlide.AuthorName + " (" + slides.Count + ")" : latestSlide.AuthorName;
-                    cards.Add(new StoryItem
+                    var si = new StoryItem
                     {
                         StoryId = latestSlide.Id,
                         AuthorPin = entry.Key,
                         AuthorName = latestSlide.AuthorName,
-                        DisplayTitle = displayTitle,
+                        DisplayTitle = slides.Count > 1 ? latestSlide.AuthorName + " (" + slides.Count + ")" : latestSlide.AuthorName,
                         Caption = latestSlide.Caption,
                         MediaUrl = latestSlide.ImageUrl,
                         VideoUrl = latestSlide.VideoUrl,
@@ -298,10 +473,15 @@ namespace FynzBerryW10M.Pages
                         PreviewImage = MediaHelper.ToImageSource(latestSlide.ImageUrl),
                         AvatarSource = MediaHelper.ToImageSource(latestSlide.AvatarUrl),
                         Slides = slides
-                    });
+                    };
+                    cards.Add(si);
+                    if (entry.Key.Equals(SessionStore.Pin, StringComparison.OrdinalIgnoreCase))
+                        myArchive.Add(si);
                 }
 
+                _allStories = cards;
                 StoriesList.ItemsSource = cards;
+                MyArchiveStoryGrid.ItemsSource = myArchive;
             }
             catch { }
         }
@@ -319,7 +499,6 @@ namespace FynzBerryW10M.Pages
 
         private void RenderFeeds(string raw)
         {
-
             var list = new List<FeedItem>();
             try
             {
@@ -363,8 +542,10 @@ namespace FynzBerryW10M.Pages
             }
             catch { }
 
-            StatFeeds.Text = list.Count.ToString();
-            FeedList.ItemsSource = list.OrderByDescending(x => x.Timestamp).Take(40).ToList();
+            _allFeeds = list.OrderByDescending(x => x.Timestamp).ToList();
+            StatFeeds.Text = _allFeeds.Count.ToString();
+            FeedList.ItemsSource = _allFeeds.Take(40).ToList();
+            MyProfileFeedList.ItemsSource = _allFeeds.Where(f => f.AuthorPin.Equals(SessionStore.Pin, StringComparison.OrdinalIgnoreCase)).Take(20).ToList();
         }
 
         private async Task LoadContactsAsync()
@@ -380,7 +561,6 @@ namespace FynzBerryW10M.Pages
 
         private void RenderContacts(string raw)
         {
-
             var list = new List<ContactItem>();
             try
             {
@@ -392,7 +572,6 @@ namespace FynzBerryW10M.Pages
                     string name = prof != null ? prof.Name : pin;
                     string avatar = prof != null ? prof.PhotoUrl : "";
                     string st = prof != null ? prof.Status : "";
-
                     if (kv.Value.ValueType == JsonValueType.Object)
                     {
                         var o = kv.Value.GetObject();
@@ -402,14 +581,7 @@ namespace FynzBerryW10M.Pages
                         string cs = GetStr(o, "status", "");
                         if (!string.IsNullOrEmpty(cs)) st = cs;
                     }
-
-                    list.Add(new ContactItem
-                    {
-                        Pin = pin,
-                        Name = name,
-                        Status = st,
-                        AvatarSource = MediaHelper.ToImageSource(avatar)
-                    });
+                    list.Add(new ContactItem { Pin = pin, Name = name, Status = st, AvatarSource = MediaHelper.ToImageSource(avatar) });
                 }
             }
             catch { }
@@ -431,13 +603,10 @@ namespace FynzBerryW10M.Pages
 
         private void RenderGroupsAndChannels(string rawCh)
         {
-            var items = new List<GroupChannelItem>();
-            int groupCount = 0;
-
+            var groups = new List<GroupChannelItem>();
             foreach (var g in ProfileCache.AllGroups)
             {
-                groupCount++;
-                items.Add(new GroupChannelItem
+                groups.Add(new GroupChannelItem
                 {
                     Id = g.GroupId,
                     Name = g.Name,
@@ -447,6 +616,7 @@ namespace FynzBerryW10M.Pages
                 });
             }
 
+            var channels = new List<GroupChannelItem>();
             if (!string.IsNullOrWhiteSpace(rawCh) && rawCh.Trim() != "null")
             {
                 try
@@ -456,7 +626,7 @@ namespace FynzBerryW10M.Pages
                     {
                         if (kv.Value.ValueType != JsonValueType.Object) continue;
                         var o = kv.Value.GetObject();
-                        items.Add(new GroupChannelItem
+                        channels.Add(new GroupChannelItem
                         {
                             Id = kv.Key,
                             Name = GetStr(o, "name", GetStr(o, "title", kv.Key)),
@@ -469,30 +639,50 @@ namespace FynzBerryW10M.Pages
                 catch { }
             }
 
-            StatGroups.Text = groupCount.ToString();
-            GroupsChannelsList.ItemsSource = items;
+            StatGroups.Text = groups.Count.ToString();
+            GroupsList.ItemsSource = groups;
+            ChannelsList.ItemsSource = channels;
         }
 
         private async void CreateFeedBtn_Click(object sender, RoutedEventArgs e)
         {
-            var input = new TextBox { PlaceholderText = "Apa yang kamu pikirkan?", AcceptsReturn = true, Height = 100 };
-            var dlg = new ContentDialog
+            string uploadedUrl = "";
+            string uploadedMime = "";
+            var panel = new StackPanel();
+            var input = new TextBox { PlaceholderText = "Apa yang kamu pikirkan?", AcceptsReturn = true, Height = 90, Margin = new Thickness(0, 0, 0, 8) };
+            var mediaStatus = new TextBlock { Text = "Belum ada media dipilih", FontSize = 11.5, Foreground = new SolidColorBrush(Colors.Gray), Margin = new Thickness(0, 4, 0, 0) };
+            var pickBtn = new Button { Content = "Pilih Foto / Video", HorizontalAlignment = HorizontalAlignment.Stretch };
+            pickBtn.Click += async (s, args) =>
             {
-                Title = "Buat Status Baru",
-                Content = input,
-                PrimaryButtonText = "Posting",
-                SecondaryButtonText = "Batal"
+                var file = await MediaUploadHelper.PickMediaAsync();
+                if (file == null) return;
+                mediaStatus.Text = "Mengunggah " + file.Name + "...";
+                var res = await MediaUploadHelper.UploadFileAsync(file, "feed_" + SessionStore.Pin);
+                if (res.Ok) { uploadedUrl = res.Url; uploadedMime = res.MimeType; mediaStatus.Text = "Terunggah: " + file.Name; }
+                else { mediaStatus.Text = res.Error; }
             };
+            panel.Children.Add(input);
+            panel.Children.Add(pickBtn);
+            panel.Children.Add(mediaStatus);
+
+            var dlg = new ContentDialog { Title = "Buat Status Baru", Content = panel, PrimaryButtonText = "Posting", SecondaryButtonText = "Batal" };
             if (await dlg.ShowAsync() == ContentDialogResult.Primary)
             {
                 string txt = (input.Text ?? "").Trim();
-                if (string.IsNullOrEmpty(txt)) return;
+                if (string.IsNullOrEmpty(txt) && string.IsNullOrEmpty(uploadedUrl)) return;
                 long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 var payload = new JsonObject();
                 payload.SetNamedValue("authorPin", JsonValue.CreateStringValue(SessionStore.Pin));
                 payload.SetNamedValue("authorName", JsonValue.CreateStringValue(SessionStore.Name));
                 payload.SetNamedValue("content", JsonValue.CreateStringValue(txt));
                 payload.SetNamedValue("text", JsonValue.CreateStringValue(txt));
+                if (!string.IsNullOrEmpty(uploadedUrl))
+                {
+                    if (uploadedMime.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
+                        payload.SetNamedValue("videoUrl", JsonValue.CreateStringValue(uploadedUrl));
+                    else
+                        payload.SetNamedValue("imageUrl", JsonValue.CreateStringValue(uploadedUrl));
+                }
                 payload.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
                 payload.SetNamedValue("likes", JsonValue.CreateNumberValue(0));
                 payload.SetNamedValue("comments", JsonValue.CreateNumberValue(0));
@@ -503,36 +693,51 @@ namespace FynzBerryW10M.Pages
 
         private async void CreateStoryBtn_Click(object sender, RoutedEventArgs e)
         {
+            string uploadedUrl = "";
+            string uploadedMime = "";
             var panel = new StackPanel();
-            var input = new TextBox { PlaceholderText = "Tulis teks story...", AcceptsReturn = true, Height = 80, Margin = new Thickness(0, 0, 0, 8) };
-            var colorBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+            var input = new TextBox { PlaceholderText = "Tulis teks story...", AcceptsReturn = true, Height = 70, Margin = new Thickness(0, 0, 0, 8) };
+            var colorBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 8) };
             colorBox.Items.Add("#7C3AED (Ungu)");
             colorBox.Items.Add("#0089C9 (Biru BBM)");
             colorBox.Items.Add("#0D9488 (Toska)");
             colorBox.Items.Add("#DC2626 (Merah)");
             colorBox.Items.Add("#D97706 (Amber)");
             colorBox.SelectedIndex = 0;
+            var mediaStatus = new TextBlock { Text = "Opsional: pilih foto/video", FontSize = 11.5, Foreground = new SolidColorBrush(Colors.Gray), Margin = new Thickness(0, 4, 0, 0) };
+            var pickBtn = new Button { Content = "Pilih Foto / Video Story", HorizontalAlignment = HorizontalAlignment.Stretch };
+            pickBtn.Click += async (s, args) =>
+            {
+                var file = await MediaUploadHelper.PickMediaAsync();
+                if (file == null) return;
+                mediaStatus.Text = "Mengunggah " + file.Name + "...";
+                var res = await MediaUploadHelper.UploadFileAsync(file, "story_" + SessionStore.Pin);
+                if (res.Ok) { uploadedUrl = res.Url; uploadedMime = res.MimeType; mediaStatus.Text = "Terunggah: " + file.Name; }
+                else { mediaStatus.Text = res.Error; }
+            };
             panel.Children.Add(input);
             panel.Children.Add(colorBox);
+            panel.Children.Add(pickBtn);
+            panel.Children.Add(mediaStatus);
 
-            var dlg = new ContentDialog
-            {
-                Title = "Buat Story Baru",
-                Content = panel,
-                PrimaryButtonText = "Bagikan",
-                SecondaryButtonText = "Batal"
-            };
+            var dlg = new ContentDialog { Title = "Buat Story Baru", Content = panel, PrimaryButtonText = "Bagikan", SecondaryButtonText = "Batal" };
             if (await dlg.ShowAsync() == ContentDialogResult.Primary)
             {
                 string txt = (input.Text ?? "").Trim();
-                if (string.IsNullOrEmpty(txt)) return;
-                string sel = colorBox.SelectedItem?.ToString() ?? "#7C3AED";
-                string hex = sel.Split(' ')[0];
+                if (string.IsNullOrEmpty(txt) && string.IsNullOrEmpty(uploadedUrl)) return;
+                string hex = (colorBox.SelectedItem?.ToString() ?? "#7C3AED").Split(' ')[0];
                 long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 var payload = new JsonObject();
                 payload.SetNamedValue("authorPin", JsonValue.CreateStringValue(SessionStore.Pin));
                 payload.SetNamedValue("authorName", JsonValue.CreateStringValue(SessionStore.Name));
-                payload.SetNamedValue("caption", JsonValue.CreateStringValue("[BG:" + hex + "] " + txt));
+                payload.SetNamedValue("caption", JsonValue.CreateStringValue(string.IsNullOrEmpty(uploadedUrl) ? ("[BG:" + hex + "] " + txt) : txt));
+                if (!string.IsNullOrEmpty(uploadedUrl))
+                {
+                    if (uploadedMime.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
+                        payload.SetNamedValue("videoUrl", JsonValue.CreateStringValue(uploadedUrl));
+                    else
+                        payload.SetNamedValue("imageUrl", JsonValue.CreateStringValue(uploadedUrl));
+                }
                 payload.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
                 await RestClient.PostAsync(FirebaseConfig.URL_STATUS + "/stories.json", payload.Stringify());
                 await LoadStoriesAsync();
@@ -551,8 +756,7 @@ namespace FynzBerryW10M.Pages
             rootPanel.Children.Add(scroll);
             rootPanel.Children.Add(input);
 
-            string cUrl = FirebaseConfig.URL_STATUS + "/feeds/" + FirebaseConfig.EncodePath(feed.Id) + "/commentsList.json";
-            string raw = await RestClient.GetAsync(cUrl);
+            string raw = await RestClient.GetAsync(FirebaseConfig.URL_STATUS + "/feeds/" + FirebaseConfig.EncodePath(feed.Id) + "/commentsList.json");
             if (!string.IsNullOrWhiteSpace(raw) && raw.Trim() != "null")
             {
                 try
@@ -564,28 +768,15 @@ namespace FynzBerryW10M.Pages
                         var co = kv.Value.GetObject();
                         string cn = GetStr(co, "authorName", GetStr(co, "name", "User"));
                         string ct = MediaHelper.StripRawMediaLinks(GetStr(co, "text", GetStr(co, "content", "")));
-                        listPanel.Children.Add(new TextBlock
-                        {
-                            Text = cn + ": " + ct,
-                            TextWrapping = TextWrapping.Wrap,
-                            Margin = new Thickness(0, 0, 0, 6)
-                        });
+                        listPanel.Children.Add(new TextBlock { Text = cn + ": " + ct, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
                     }
                 }
                 catch { }
             }
             if (listPanel.Children.Count == 0)
-            {
                 listPanel.Children.Add(new TextBlock { Text = "Belum ada komentar.", Foreground = new SolidColorBrush(Colors.Gray) });
-            }
 
-            var dlg = new ContentDialog
-            {
-                Title = "Komentar • " + feed.AuthorName,
-                Content = rootPanel,
-                PrimaryButtonText = "Kirim",
-                SecondaryButtonText = "Tutup"
-            };
+            var dlg = new ContentDialog { Title = "Komentar • " + feed.AuthorName, Content = rootPanel, PrimaryButtonText = "Kirim", SecondaryButtonText = "Tutup" };
             if (await dlg.ShowAsync() == ContentDialogResult.Primary)
             {
                 string txt = (input.Text ?? "").Trim();
@@ -609,34 +800,12 @@ namespace FynzBerryW10M.Pages
         {
             var story = (sender as Button)?.Tag as StoryItem;
             if (story == null) return;
-            if (story.Slides != null && story.Slides.Count > 0)
-            {
-                StoryViewerPage.PendingSlides = story.Slides;
-            }
-            else
-            {
-                StoryViewerPage.PendingSlides = new List<StorySlide>
-                {
-                    new StorySlide
-                    {
-                        Id = story.StoryId,
-                        AuthorPin = story.AuthorPin,
-                        AuthorName = story.AuthorName,
-                        Caption = story.Caption,
-                        ImageUrl = story.MediaUrl,
-                        VideoUrl = story.VideoUrl,
-                        CardBackground = story.CardBackground,
-                        Timestamp = story.Timestamp
-                    }
-                };
-            }
-            Frame.Navigate(typeof(StoryViewerPage));
+            StoryViewerPage.PendingSlides = story.Slides != null && story.Slides.Count > 0 ? story.Slides : new List<StorySlide>();
+            if (StoryViewerPage.PendingSlides.Count > 0)
+                Frame.Navigate(typeof(StoryViewerPage));
         }
 
-        private void SettingsBtn_Click(object sender, RoutedEventArgs e)
-        {
-            Frame.Navigate(typeof(SettingsPage));
-        }
+        private void SettingsBtn_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(SettingsPage));
 
         private async void OpenVideoBtn_Click(object sender, RoutedEventArgs e)
         {
@@ -670,18 +839,18 @@ namespace FynzBerryW10M.Pages
             Frame.Navigate(typeof(ChatPage), cid + "|" + item.Name + "|" + item.Pin);
         }
 
-        private async void GroupsChannelsList_ItemClick(object sender, ItemClickEventArgs e)
+        private void GroupsList_ItemClick(object sender, ItemClickEventArgs e)
         {
             var item = e.ClickedItem as GroupChannelItem;
             if (item == null) return;
-            if (item.IsChannel)
-            {
-                Frame.Navigate(typeof(ChatPage), item.Id + "|" + item.Name + "|CHANNEL");
-            }
-            else
-            {
-                Frame.Navigate(typeof(ChatPage), item.Id + "|" + item.Name + "|");
-            }
+            Frame.Navigate(typeof(ChatPage), item.Id + "|" + item.Name + "|");
+        }
+
+        private void ChannelsList_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            var item = e.ClickedItem as GroupChannelItem;
+            if (item == null) return;
+            Frame.Navigate(typeof(ChatPage), item.Id + "|" + item.Name + "|CHANNEL");
         }
 
         private void StartDmBtn_Click(object sender, RoutedEventArgs e)
@@ -700,16 +869,9 @@ namespace FynzBerryW10M.Pages
             obj.SetNamedValue("bio", JsonValue.CreateStringValue(bio));
             obj.SetNamedValue("status", JsonValue.CreateStringValue(status));
             bool ok = await RestClient.PatchAsync(FirebaseConfig.URL_PROFILE + "/profiles/" + FirebaseConfig.EncodePath(SessionStore.Pin) + ".json", obj.Stringify());
-            if (ok)
-            {
-                SessionStore.Bio = bio;
-                SessionStore.Status = status;
-                ProfileStatusText.Text = "Profil & status tersimpan.";
-            }
-            else
-            {
-                ProfileStatusText.Text = "Gagal menyimpan profil.";
-            }
+            SessionStore.Bio = bio;
+            SessionStore.Status = status;
+            ProfileStatusText.Text = ok ? "Profil & bio tersimpan." : "Gagal menyimpan profil.";
         }
 
         private void LogoutBtn_Click(object sender, RoutedEventArgs e)
@@ -717,7 +879,6 @@ namespace FynzBerryW10M.Pages
             SessionStore.Clear();
             Frame.Navigate(typeof(LoginPage));
         }
-
 
         private void PopulateStation()
         {
@@ -762,37 +923,24 @@ namespace FynzBerryW10M.Pages
         {
             var tile = e.ClickedItem as StationTile;
             if (tile == null) return;
-            if (tile.ActionKey == "security")
-            {
-                Frame.Navigate(typeof(RecoveryPage), SessionStore.Pin);
-                return;
-            }
+            if (tile.ActionKey == "security") { Frame.Navigate(typeof(RecoveryPage), SessionStore.Pin); return; }
             if (tile.ActionKey == "world" || tile.ActionKey == "now" || tile.ActionKey == "site")
             {
                 await Launcher.LaunchUriAsync(new Uri("https://bbm.zauksk.my.id"));
                 return;
             }
-            var dlg = new ContentDialog
+            await new ContentDialog
             {
                 Title = tile.Label,
                 Content = new TextBlock { Text = "Fitur " + tile.Label + " sedang disiapkan di klien Windows 10 Mobile.", TextWrapping = TextWrapping.Wrap },
                 SecondaryButtonText = "Tutup"
-            };
-            await dlg.ShowAsync();
+            }.ShowAsync();
         }
 
-        private static string GetStr(JsonObject o, string key, string def)
-        {
-            if (o != null && o.ContainsKey(key) && o[key].ValueType == JsonValueType.String)
-                return o.GetNamedString(key);
-            return def;
-        }
+        private static string GetStr(JsonObject o, string key, string def) =>
+            (o != null && o.ContainsKey(key) && o[key].ValueType == JsonValueType.String) ? o.GetNamedString(key) : def;
 
-        private static long GetLong(JsonObject o, string key, long def)
-        {
-            if (o != null && o.ContainsKey(key) && o[key].ValueType == JsonValueType.Number)
-                return (long)o.GetNamedNumber(key);
-            return def;
-        }
+        private static long GetLong(JsonObject o, string key, long def) =>
+            (o != null && o.ContainsKey(key) && o[key].ValueType == JsonValueType.Number) ? (long)o.GetNamedNumber(key) : def;
     }
 }

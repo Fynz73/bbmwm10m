@@ -1,5 +1,15 @@
 # Changelog — FynzBerry BBM Native W10M
 
+## v1.6.0.21 (2027-01-01)
+- **Logo Transparan**: Ikon aplikasi (`Square44x44Logo`, `Square150x150Logo`, `StoreLogo`) dibuat berlatar transparan dengan `BackgroundColor="transparent"` pada manifest.
+- **Profil Sesuai Aplikasi Utama (`67783.jpg`)**: Menambahkan foto **Banner/Cover**, avatar bulat bertumpuk, upload foto profil & banner, **Status Ketersediaan**, baris **PIN BBM** dengan ikon SVG **Salin / QR Code / Share**, **Lokasi**, **Link/Bio**, serta sub-tab **Feed** & **Archive Story**.
+- **Tab Grup & Channel Terpisah**: Memisahkan `Grup` dan `Channel` menjadi dua tab mandiri di halaman utama.
+- **Fix Asset Server (Semua Aset Terbaca)**: `RemoteAssetHelper.cs` diperbaiki mengikuti `RemoteAssetManager.kt` (`baseUrl` + `assets.{folder}[]`), sehingga tidak lagi hanya membaca 1 aset.
+- **Sticker, GIF, Emoji Server di Chat**: Drawer bawah Chat kini memiliki 3 tab (*Emoji*, *Sticker*, *GIF*) yang memuat aset langsung dari server FynzBerry dan bisa dikirim ke obrolan.
+- **Upload Media Nyata (`MediaUploadHelper.cs`)**: Memakai `FileOpenPicker` + `DriveBridge` Apps Script endpoint aplikasi utama (dengan fallback Base64 untuk file kecil) di Profil, Feed, Story, dan Chat.
+- **Voice Note (VN) Nyata**: Tombol Mic merekam audio `.m4a` menggunakan `MediaCapture` (dengan izin `microphone` di manifest).
+- **Notifikasi Toast & Call Signaling**: Menambahkan `NotificationHelper.cs` untuk toast pesan baru, `PING!!!`, dan panggilan masuk (memantau node `/calls`), serta pencatatan panggilan Voice/Video ke `/calls/{callId}`.
+
 ## v1.6.0.14 (2027-01-01)
 - **Fix Force Close Story Viewer**: Menghapus properti `Button.CornerRadius` di `StoryViewerPage.xaml` (tidak didukung Windows 10 Mobile 14393/15254) dan membungkusnya dalam `<Border CornerRadius="...">`.
 - **Fix Video Tidak Bisa Diputar**: Memisahkan `NormalizeVideoUrl` (`drive.google.com/uc?export=download&id=...`) dari `NormalizeDirectUrl` (`thumbnail?sz=w800`) agar `<MediaElement>` menerima stream video MP4 asli, bukan gambar thumbnail JPEG. Dilengkapi fallback `Buka Video` eksternal jika format tidak didukung.
