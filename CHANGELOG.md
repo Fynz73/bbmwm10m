@@ -1,3 +1,6 @@
+## v1.6.0.56
+- Memperkecil proporsi logo aplikasi dengan padding transparan yang lebih rapi pada `Square44x44Logo.png`, `StoreLogo.png`, `Square150x150Logo.png`, `SplashScreen.png`, serta ukuran ikon header di `MainPage.xaml` dan `LoginPage.xaml`.
+
 ## v1.6.0.49
 - Menambahkan halaman **FynzAI** (`FynzAiPage` & `FynzAiHelper`) yang diakses lewat ikon bintang di header utama, mendukung Gemini API Key pribadi maupun fallback otomatis ke server gratis `text.pollinations.ai`.
 - Memperbaiki `MediaHelper.Parse()` untuk mengenali tag `[asset:...]` (seperti `[asset:emoji/file_10.webp]`), menyembunyikan teks tag mentah di bubble chat, dan mengonversinya menjadi URL langsung `https://fynz-assets.farensme6.workers.dev/...`.

@@ -5,6 +5,6 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("FynzBerry BBM Native C#/XAML untuk Windows 10 Mobile")]
 [assembly: AssemblyCompany("DevFynz")]
 [assembly: AssemblyProduct("FynzBerry BBM")]
-[assembly: AssemblyVersion("1.6.0.49")]
-[assembly: AssemblyFileVersion("1.6.0.49")]
+[assembly: AssemblyVersion("1.6.0.56")]
+[assembly: AssemblyFileVersion("1.6.0.56")]
 [assembly: ComVisible(false)]

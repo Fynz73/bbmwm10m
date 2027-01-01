@@ -18,7 +18,7 @@ namespace FynzBerryW10M.Services
 
     public static class UpdateHelper
     {
-        public const string CURRENT_VERSION = "1.6.0.49";
+        public const string CURRENT_VERSION = "1.6.0.56";
         public const string GITHUB_LATEST_API = "https://api.github.com/repos/Fynz73/bbmwm10m/releases/latest";
         public const string CURRENT_CHANGELOG =
             "• Fix media upload tidak tampil di aplikasi utama: kini otomatis menambahkan tag [FOTO]/[VIDEO]/[VOICE] <url> di field text & mediaUrl sesuai ChatActivity.kt.\n" +

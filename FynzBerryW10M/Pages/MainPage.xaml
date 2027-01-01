@@ -18,7 +18,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Image Source="ms-appx:///Assets/Square44x44Logo.png" Width="32" Height="32" Margin="0,0,10,0" />
+            <Image Source="ms-appx:///Assets/Square44x44Logo.png" Width="26" Height="26" Margin="0,0,10,0" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock Text="FynzBerry BBM" FontSize="17" FontWeight="Bold" Foreground="White" />
                 <TextBlock x:Name="HeaderSub" Text="PIN: -" FontSize="11" Foreground="#E0F2FE" />
