@@ -39,6 +39,7 @@
     <Compile Include="Services\SessionStore.cs" />
     <Compile Include="Services\MediaHelper.cs" />
     <Compile Include="Services\ProfileCache.cs" />
+    <Compile Include="Services\RemoteAssetHelper.cs" />
     <Compile Include="Pages\LoginPage.xaml.cs">
       <DependentUpon>LoginPage.xaml</DependentUpon>
     </Compile>

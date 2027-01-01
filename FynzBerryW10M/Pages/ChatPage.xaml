@@ -42,6 +42,7 @@
                         <StackPanel>
                             <TextBlock Text="{Binding SenderName}" FontSize="11" Foreground="#BAE6FD" FontWeight="SemiBold" />
                             <Image Source="{Binding ImageSource}" Visibility="{Binding HasImage}" Stretch="Uniform" MaxHeight="220" Margin="0,4,0,4" />
+                            <Button Content="▶ Putar Video" Visibility="{Binding HasVideo}" Background="#0369A1" Foreground="White" Margin="0,4,0,4" Click="OpenVideoBtn_Click" Tag="{Binding VideoUrl}" />
                             <TextBlock Text="{Binding Text}" Visibility="{Binding HasText}" FontSize="14" Foreground="White" TextWrapping="Wrap" Margin="0,2,0,2" />
                             <TextBlock Text="{Binding TimeText}" FontSize="10" Foreground="#CBD5E1" HorizontalAlignment="Right" />
                         </StackPanel>

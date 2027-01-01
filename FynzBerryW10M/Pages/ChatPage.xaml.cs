@@ -87,6 +87,7 @@ namespace FynzBerryW10M.Pages
                             SenderName = senderName,
                             Text = pm.CleanText,
                             ImageUrl = pm.ImageUrl,
+                            VideoUrl = pm.VideoUrl,
                             ImageSource = MediaHelper.ToImageSource(pm.ImageUrl),
                             Timestamp = ts,
                             IsMine = senderPin.Equals(myPin, StringComparison.OrdinalIgnoreCase)
@@ -105,6 +106,15 @@ namespace FynzBerryW10M.Pages
             }
             catch { }
             finally { _isLoading = false; }
+        }
+
+        private async void OpenVideoBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var url = (sender as Button)?.Tag as string;
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                try { await Launcher.LaunchUriAsync(new Uri(url)); } catch { }
+            }
         }
 
         private async void SendBtn_Click(object sender, RoutedEventArgs e) => await SendTextAsync(MessageBox.Text);

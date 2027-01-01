@@ -24,6 +24,12 @@ namespace FynzBerryW10M.Services
             set => Settings.Values["bio"] = value ?? "";
         }
 
+        public static string Status
+        {
+            get => (Settings.Values["status"] as string) ?? "Ada";
+            set => Settings.Values["status"] = value ?? "Ada";
+        }
+
         public static bool IsLoggedIn() => !string.IsNullOrWhiteSpace(Pin);
 
         public static void Clear()
@@ -31,6 +37,7 @@ namespace FynzBerryW10M.Services
             Settings.Values.Remove("pin");
             Settings.Values.Remove("name");
             Settings.Values.Remove("bio");
+            Settings.Values.Remove("status");
         }
     }
 }

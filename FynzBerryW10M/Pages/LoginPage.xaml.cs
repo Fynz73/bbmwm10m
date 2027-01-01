@@ -32,6 +32,7 @@ namespace FynzBerryW10M.Pages
 
             string resolvedName = (NameBox.Text ?? "").Trim();
             string resolvedBio = "";
+            string resolvedStatus = "Ada";
 
             if (!string.IsNullOrWhiteSpace(raw) && raw.Trim() != "null")
             {
@@ -44,6 +45,8 @@ namespace FynzBerryW10M.Pages
                         resolvedName = obj.GetNamedString("displayName");
                     if (obj.ContainsKey("bio") && obj["bio"].ValueType == JsonValueType.String)
                         resolvedBio = obj.GetNamedString("bio");
+                    if (obj.ContainsKey("status") && obj["status"].ValueType == JsonValueType.String)
+                        resolvedStatus = obj.GetNamedString("status");
                 }
                 catch { }
             }
@@ -54,6 +57,7 @@ namespace FynzBerryW10M.Pages
             SessionStore.Pin = pin;
             SessionStore.Name = resolvedName;
             SessionStore.Bio = resolvedBio;
+            SessionStore.Status = resolvedStatus;
 
             LoadingRing.IsActive = false;
             LoadingRing.Visibility = Visibility.Collapsed;

@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Net;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.RegularExpressions;
@@ -21,11 +20,23 @@ namespace FynzBerryW10M.Services
 
     public static class MediaHelper
     {
-        private static readonly Regex TagUrlRegex = new Regex(@"\[(FOTO|IMAGE|VIDEO|AUDIO|VOICE|FILE)\]\s*(https?://\S+)", RegexOptions.IgnoreCase);
-        private static readonly Regex DriveUrlRegex = new Regex(@"https?://(?:drive\.google\.com|lh3\.googleusercontent\.com)/\S+", RegexOptions.IgnoreCase);
+        private static readonly Regex TagUrlRegex = new Regex(@"\[(FOTO|IMAGE|VIDEO|AUDIO|VOICE|FILE|STIKER|STICKER)\]\s*(https?://\S+)", RegexOptions.IgnoreCase);
+        private static readonly Regex AnyTagRegex = new Regex(@"\[(FOTO|IMAGE|VIDEO|AUDIO|VOICE|FILE|STIKER|STICKER)\]", RegexOptions.IgnoreCase);
+        private static readonly Regex GoogleUrlRegex = new Regex(@"https?://(?:drive\.google\.com|docs\.google\.com|lh3\.googleusercontent\.com)/\S+", RegexOptions.IgnoreCase);
         private static readonly Regex DriveIdD = new Regex(@"/d/([a-zA-Z0-9_-]{10,})");
         private static readonly Regex DriveIdParam = new Regex(@"[?&]id=([a-zA-Z0-9_-]{10,})");
         private static readonly Regex DataUriRegex = new Regex(@"(?:\[FOTO\]\s*)?(data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)", RegexOptions.IgnoreCase);
+
+        public static string StripRawMediaLinks(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            var pm = Parse(null, raw);
+            if (!string.IsNullOrWhiteSpace(pm.CleanText)) return pm.CleanText;
+            if (!string.IsNullOrEmpty(pm.VideoUrl)) return "🎥 Video";
+            if (!string.IsNullOrEmpty(pm.AudioUrl)) return "🎵 Audio";
+            if (!string.IsNullOrEmpty(pm.ImageUrl)) return "📷 Foto";
+            return "";
+        }
 
         public static ParsedMedia Parse(JsonObject obj, string rawText)
         {
@@ -34,7 +45,7 @@ namespace FynzBerryW10M.Services
 
             if (obj != null)
             {
-                string img = FirstNonEmpty(obj, "imageUrl", "mediaUrl", "photoUrl");
+                string img = FirstNonEmpty(obj, "imageUrl", "mediaUrl", "photoUrl", "media");
                 string vid = FirstNonEmpty(obj, "videoUrl");
                 string aud = FirstNonEmpty(obj, "audioUrl");
                 string type = FirstNonEmpty(obj, "type", "mediaType").ToLowerInvariant();
@@ -84,13 +95,19 @@ namespace FynzBerryW10M.Services
                 return "";
             });
 
-            text = DriveUrlRegex.Replace(text, m =>
+            // Sembunyikan SEMUA link Google Drive / Docs / googleusercontent dari teks
+            text = GoogleUrlRegex.Replace(text, m =>
             {
                 string url = m.Value.Trim();
                 if (string.IsNullOrEmpty(pm.ImageUrl) && string.IsNullOrEmpty(pm.VideoUrl))
-                    pm.ImageUrl = url;
+                {
+                    if (IsVideoUrl(url)) pm.VideoUrl = url;
+                    else pm.ImageUrl = url;
+                }
                 return "";
             });
+
+            text = AnyTagRegex.Replace(text, "");
 
             pm.ImageUrl = NormalizeDirectUrl(pm.ImageUrl);
             pm.VideoUrl = NormalizeDirectUrl(pm.VideoUrl);
@@ -105,7 +122,7 @@ namespace FynzBerryW10M.Services
             url = url.Trim();
             if (url.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return url;
 
-            if (url.Contains("drive.google.com"))
+            if (url.Contains("drive.google.com") || url.Contains("docs.google.com"))
             {
                 var m1 = DriveIdD.Match(url);
                 if (m1.Success) return "https://drive.google.com/uc?export=view&id=" + m1.Groups[1].Value;

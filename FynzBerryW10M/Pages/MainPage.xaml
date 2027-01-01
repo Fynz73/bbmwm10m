@@ -11,21 +11,23 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Grid Grid.Row="0" Background="#0089C9" Padding="14,10">
+        <Grid Grid.Row="0" Background="#0089C9" Padding="12,10">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Text="FynzBerry BBM" FontSize="19" FontWeight="Bold" Foreground="White" />
+            <Image Source="ms-appx:///Assets/Square44x44Logo.png" Width="32" Height="32" Margin="0,0,10,0" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="FynzBerry BBM" FontSize="17" FontWeight="Bold" Foreground="White" />
                 <TextBlock x:Name="HeaderSub" Text="PIN: -" FontSize="11" Foreground="#E0F2FE" />
             </StackPanel>
-            <Button Grid.Column="1" Content="Refresh" Background="#0369A1" Foreground="White" Click="RefreshBtn_Click" Padding="12,6" />
+            <Button Grid.Column="2" Content="Refresh" Background="#0369A1" Foreground="White" Click="RefreshBtn_Click" Padding="10,5" FontSize="12" />
         </Grid>
 
-        <!-- Native Pivot -->
+        <!-- Native 5-Tab Pivot -->
         <Pivot Grid.Row="1" x:Name="MainPivot" Foreground="White">
-            <!-- CHATS -->
+            <!-- 1. CHATS -->
             <PivotItem Header="Chats" Margin="0">
                 <ListView x:Name="ChatsList" IsItemClickEnabled="True" ItemClick="ChatsList_ItemClick" Padding="8,6">
                     <ListView.ItemContainerStyle>
@@ -63,17 +65,21 @@
                 </ListView>
             </PivotItem>
 
-            <!-- FEED + STORIES -->
+            <!-- 2. FEED + STORY + COMPOSER + KOMENTAR -->
             <PivotItem Header="Feed" Margin="0">
                 <Grid>
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
                     <!-- Story Strip -->
                     <StackPanel Grid.Row="0" Margin="10,6,10,4">
-                        <TextBlock Text="Story" Foreground="#94A3B8" FontSize="12" FontWeight="SemiBold" Margin="2,0,0,4" />
+                        <Grid Margin="2,0,2,4">
+                            <TextBlock Text="Story" Foreground="#94A3B8" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Button Content="+ Buat Story" Background="#0369A1" Foreground="White" FontSize="11" Padding="10,4" HorizontalAlignment="Right" Click="CreateStoryBtn_Click" />
+                        </Grid>
                         <ScrollViewer HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
                             <ItemsControl x:Name="StoriesList">
                                 <ItemsControl.ItemsPanel>
@@ -103,8 +109,11 @@
                         </ScrollViewer>
                     </StackPanel>
 
+                    <!-- Tombol Buat Status -->
+                    <Button Grid.Row="1" Content="✍ Tulis Status Baru..." Background="#151E24" Foreground="#38BDF8" HorizontalAlignment="Stretch" Margin="10,2,10,6" Padding="10,8" Click="CreateFeedBtn_Click" />
+
                     <!-- Feed Posts -->
-                    <ListView Grid.Row="1" x:Name="FeedList" SelectionMode="None" Padding="10,4">
+                    <ListView Grid.Row="2" x:Name="FeedList" SelectionMode="None" Padding="10,2">
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -142,7 +151,10 @@
 
                                         <Button Content="▶ Putar Video" Visibility="{Binding HasVideo}" Background="#0369A1" Foreground="White" Margin="0,0,0,8" Click="OpenVideoBtn_Click" Tag="{Binding VideoUrl}" />
 
-                                        <Button Content="{Binding LikesLabel}" Background="#1E293B" Foreground="#F1F5F9" Padding="12,5" FontSize="12.5" Click="LikeFeedBtn_Click" Tag="{Binding Id}" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="{Binding LikesLabel}" Background="#1E293B" Foreground="#F1F5F9" Padding="12,5" FontSize="12.5" Margin="0,0,8,0" Click="LikeFeedBtn_Click" Tag="{Binding Id}" />
+                                            <Button Content="{Binding CommentsLabel}" Background="#1E293B" Foreground="#F1F5F9" Padding="12,5" FontSize="12.5" Click="CommentFeedBtn_Click" Tag="{Binding}" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
@@ -151,7 +163,7 @@
                 </Grid>
             </PivotItem>
 
-            <!-- KONTAK 3 KOLOM -->
+            <!-- 3. KONTAK 3 KOLOM -->
             <PivotItem Header="Kontak" Margin="0">
                 <Grid Padding="8,6">
                     <Grid.RowDefinitions>
@@ -175,7 +187,7 @@
                         </GridView.ItemsPanel>
                         <GridView.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="#151E24" CornerRadius="10" Padding="8,10" Margin="3" HorizontalAlignment="Stretch">
+                                <Border Background="#151E24" CornerRadius="10" Padding="6,10" Margin="2" HorizontalAlignment="Stretch">
                                     <StackPanel HorizontalAlignment="Center">
                                         <Grid Width="54" Height="54" HorizontalAlignment="Center" Margin="0,0,0,6">
                                             <Border CornerRadius="27" Background="#0089C9" Visibility="{Binding NoAvatar}">
@@ -185,7 +197,7 @@
                                                 <Image Source="{Binding AvatarSource}" Stretch="UniformToFill" />
                                             </Border>
                                         </Grid>
-                                        <TextBlock Text="{Binding Name}" Foreground="White" FontSize="12" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                        <TextBlock Text="{Binding Name}" Foreground="White" FontSize="11.5" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" />
                                         <TextBlock Text="{Binding Pin}" Foreground="#94A3B8" FontSize="10" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </Border>
@@ -195,21 +207,116 @@
                 </Grid>
             </PivotItem>
 
-            <!-- PROFIL -->
-            <PivotItem Header="Profil" Margin="0">
-                <StackPanel Margin="12,12,12,0">
-                    <Border Background="#151E24" CornerRadius="12" Padding="16" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock x:Name="ProfileNameText" Text="-" FontSize="20" FontWeight="Bold" Foreground="White" />
-                            <TextBlock x:Name="ProfilePinText" Text="PIN: -" FontSize="13" Foreground="#38BDF8" Margin="0,2,0,10" />
-                            <TextBlock Text="Bio / Status" FontSize="12" Foreground="#94A3B8" Margin="0,0,0,4" />
-                            <TextBox x:Name="BioBox" PlaceholderText="Tulis bio atau status..." Margin="0,0,0,10" />
-                            <Button Content="Simpan Bio" Background="#0089C9" Foreground="White" HorizontalAlignment="Stretch" Click="SaveBioBtn_Click" />
-                        </StackPanel>
-                    </Border>
-                    <Button Content="Keluar Akun" Background="#991B1B" Foreground="White" HorizontalAlignment="Stretch" Padding="0,12" Click="LogoutBtn_Click" />
-                    <TextBlock x:Name="ProfileStatusText" Text="" Foreground="#94A3B8" FontSize="12" Margin="0,10,0,0" TextAlignment="Center" />
-                </StackPanel>
+            <!-- 4. GRUP & CHANNEL -->
+            <PivotItem Header="Grup" Margin="0">
+                <ListView x:Name="GroupsChannelsList" IsItemClickEnabled="True" ItemClick="GroupsChannelsList_ItemClick" Padding="8,6">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0,2" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#151E24" CornerRadius="10" Padding="10" Margin="0,2">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="44" Height="44" Margin="0,0,10,0">
+                                        <Border CornerRadius="12" Background="#0369A1" Visibility="{Binding NoAvatar}">
+                                            <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <Border CornerRadius="12" Visibility="{Binding HasAvatar}">
+                                            <Image Source="{Binding AvatarSource}" Stretch="UniformToFill" />
+                                        </Border>
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" Foreground="White" FontSize="14.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Description}" Foreground="#94A3B8" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Background="#1E293B" CornerRadius="6" Padding="6,2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding TagLabel}" Foreground="#38BDF8" FontSize="10.5" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </PivotItem>
+
+            <!-- 5. STATION (MY PROFIL LENGKAP) -->
+            <PivotItem Header="Station" Margin="0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="12,12,12,24">
+                        <Border Background="#151E24" CornerRadius="14" Padding="16" Margin="0,0,0,12">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="68" Height="68" Margin="0,0,14,0">
+                                        <Border CornerRadius="34" Background="#0089C9">
+                                            <TextBlock x:Name="MyInitialText" Text="F" Foreground="White" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <Border CornerRadius="34">
+                                            <Image x:Name="MyAvatarImage" Stretch="UniformToFill" />
+                                        </Border>
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock x:Name="ProfileNameText" Text="-" FontSize="19" FontWeight="Bold" Foreground="White" />
+                                        <TextBlock x:Name="ProfilePinText" Text="PIN: -" FontSize="12.5" Foreground="#38BDF8" />
+                                        <TextBlock x:Name="ProfileCoinsText" Text="Koin: 0" FontSize="12" Foreground="#FBBF24" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,12" Background="#0E1418" Padding="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                                        <TextBlock x:Name="StatContacts" Text="0" FontSize="16" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
+                                        <TextBlock Text="Kontak" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                                        <TextBlock x:Name="StatGroups" Text="0" FontSize="16" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
+                                        <TextBlock Text="Grup" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                                        <TextBlock x:Name="StatFeeds" Text="0" FontSize="16" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
+                                        <TextBlock Text="Feed" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="Status / Mood" FontSize="12" Foreground="#94A3B8" Margin="0,0,0,4" />
+                                <ComboBox x:Name="StatusCombo" HorizontalAlignment="Stretch" Margin="0,0,0,10">
+                                    <x:String>Ada</x:String>
+                                    <x:String>Sibuk</x:String>
+                                    <x:String>Main Game</x:String>
+                                    <x:String>Kerja</x:String>
+                                    <x:String>Tidur</x:String>
+                                    <x:String>Tidak Tersedia</x:String>
+                                </ComboBox>
+
+                                <TextBlock Text="Bio / Pesan Pribadi" FontSize="12" Foreground="#94A3B8" Margin="0,0,0,4" />
+                                <TextBox x:Name="BioBox" PlaceholderText="Tulis bio atau status..." Margin="0,0,0,12" />
+                                <Button Content="Simpan Profil" Background="#0089C9" Foreground="White" HorizontalAlignment="Stretch" Click="SaveBioBtn_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="#151E24" CornerRadius="10" Padding="12" Margin="0,0,0,12">
+                            <TextBlock x:Name="AssetStatusText" Text="Asset server: menyinkronkan..." Foreground="#94A3B8" FontSize="12" />
+                        </Border>
+
+                        <Button Content="Keluar Akun" Background="#991B1B" Foreground="White" HorizontalAlignment="Stretch" Padding="0,12" Click="LogoutBtn_Click" />
+                        <TextBlock x:Name="ProfileStatusText" Text="" Foreground="#94A3B8" FontSize="12" Margin="0,10,0,0" TextAlignment="Center" />
+                    </StackPanel>
+                </ScrollViewer>
             </PivotItem>
         </Pivot>
     </Grid>

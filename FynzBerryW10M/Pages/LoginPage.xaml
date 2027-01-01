@@ -6,12 +6,10 @@
 
     <Grid Padding="24">
         <StackPanel VerticalAlignment="Center" MaxWidth="360">
-            <Border Width="76" Height="76" CornerRadius="18" Background="#0089C9" HorizontalAlignment="Center" Margin="0,0,0,16">
-                <TextBlock Text="FB" FontSize="32" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
+            <Image Source="ms-appx:///Assets/Square150x150Logo.png" Width="88" Height="88" HorizontalAlignment="Center" Margin="0,0,0,14" />
 
             <TextBlock Text="FynzBerry BBM" FontSize="26" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
-            <TextBlock Text="Native Windows 10 Mobile • v1.1" FontSize="13" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,28" />
+            <TextBlock Text="Native Windows 10 Mobile • v1.2" FontSize="13" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,28" />
 
             <TextBlock Text="PIN FynzBerry" Foreground="#CBD5E1" FontSize="13" Margin="0,0,0,6" />
             <TextBox x:Name="PinBox" PlaceholderText="Contoh: FYNZDEVV" MaxLength="16" Margin="0,0,0,14" />
