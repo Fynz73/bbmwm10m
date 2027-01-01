@@ -19,18 +19,22 @@ jobs:
       - name: Setup NuGet
         uses: NuGet/setup-nuget@v2
 
-      - name: Detect installed Windows 10 SDK
+      - name: Detect ARM-compatible Windows SDK (<= 22621)
         id: sdk
         shell: pwsh
         run: |
           $sdkRoot = "C:\Program Files (x86)\Windows Kits\10\Platforms\UAP"
           $picked = ""
           if (Test-Path $sdkRoot) {
-            $versions = Get-ChildItem $sdkRoot -Directory | Sort-Object Name -Descending | Select-Object -ExpandProperty Name
-            Write-Host "SDK UAP terdeteksi: $($versions -join ', ')"
-            $picked = ($versions | Where-Object { $_ -like "10.0.*" } | Select-Object -First 1)
+            $all = Get-ChildItem $sdkRoot -Directory | Select-Object -ExpandProperty Name
+            Write-Host "Semua SDK UAP terpasang: $($all -join ', ')"
+            $compat = Get-ChildItem $sdkRoot -Directory | Where-Object {
+              $_.Name -match '^10\.0\.(\d+)\.0$' -and [int]$Matches[1] -le 22621
+            } | Sort-Object { [int]($_.Name.Split('.')[2]) } -Descending | Select-Object -ExpandProperty Name
+            Write-Host "SDK ARM-kompatibel (<=22621): $($compat -join ', ')"
+            $picked = $compat | Select-Object -First 1
           }
-          if (-not $picked) { $picked = "10.0.19041.0" }
+          if (-not $picked) { $picked = "10.0.22621.0" }
           Write-Host "Menggunakan TargetPlatformVersion=$picked"
           "version=$picked" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
