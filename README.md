@@ -12,3 +12,19 @@
 - Chatroom real-time instan tanpa delay, tombol **PING!**, panel **Emoji Cepat**, **Lampiran**, **Buat Polling (`Pol Baru`)**, **Bubble Polling Interaktif** (live vote + persentase), serta tombol pintar **Switch Kirim / Mic VN**.
 - **Cache internal offline-first (`LocalCache`)** dan **auto-sync otomatis di background** tanpa tombol Refresh manual.
 - Filter otomatis yang menyembunyikan link Google Drive / tag `[FOTO]`/`[VIDEO]`/`[AUDIO]` mentah di seluruh layar.
+
+
+## Cara Merilis Update Langsung ke Aplikasi (In-App Update)
+
+1. Build versi baru di GitHub Actions (otomatis menghasilkan artifact `.appx` ARM).
+2. Unggah file `.appx` ke **GitHub Releases** di repo `Fynz73/bbmwm10m` dengan tag versi (misalnya `v1.7.0.0`).
+3. Tambahkan atau perbarui node `app_update_w10m` di Firebase RTDB utama (`https://fynzberry-default-rtdb.asia-southeast1.firebasedatabase.app`):
+```json
+{
+  "versionName": "1.7.0.0",
+  "downloadUrl": "https://github.com/Fynz73/bbmwm10m/releases/download/v1.7.0.0/FynzBerryW10M_ARM.appx",
+  "changelog": "• Perbaikan bug dan fitur baru",
+  "forceUpdate": false
+}
+```
+4. Saat pengguna membuka aplikasi atau menekan **Cek Pembaruan** di menu Pengaturan, aplikasi otomatis mendeteksi versi baru, menampilkan changelog, dan membuka link `.appx` untuk pemasangan update.

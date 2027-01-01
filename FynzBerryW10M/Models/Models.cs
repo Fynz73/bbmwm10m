@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Windows.UI;
 using Windows.UI.Xaml;
@@ -23,7 +24,29 @@ namespace FynzBerryW10M.Models
             get
             {
                 if (Timestamp <= 0) return "";
-                try { return System.DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).ToLocalTime().ToString("HH:mm"); }
+                try { return DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).ToLocalTime().ToString("HH:mm"); }
+                catch { return ""; }
+            }
+        }
+    }
+
+    public class StorySlide
+    {
+        public string Id { get; set; }
+        public string AuthorPin { get; set; }
+        public string AuthorName { get; set; }
+        public string AvatarUrl { get; set; }
+        public string Caption { get; set; }
+        public string ImageUrl { get; set; }
+        public string VideoUrl { get; set; }
+        public Brush CardBackground { get; set; }
+        public long Timestamp { get; set; }
+        public string TimeText
+        {
+            get
+            {
+                if (Timestamp <= 0) return "";
+                try { return DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).ToLocalTime().ToString("HH:mm"); }
                 catch { return ""; }
             }
         }
@@ -31,17 +54,24 @@ namespace FynzBerryW10M.Models
 
     public class StoryItem
     {
+        public string StoryId { get; set; }
         public string AuthorPin { get; set; }
         public string AuthorName { get; set; }
         public string DisplayTitle { get; set; }
         public string Caption { get; set; }
         public string MediaUrl { get; set; }
         public string VideoUrl { get; set; }
+        public long Timestamp { get; set; }
         public Brush CardBackground { get; set; }
         public ImageSource PreviewImage { get; set; }
+        public ImageSource AvatarSource { get; set; }
+        public string Initial => string.IsNullOrEmpty(AuthorName) ? "S" : AuthorName.Substring(0, 1).ToUpperInvariant();
         public Visibility HasImage => PreviewImage != null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility HasAvatarFallback => (PreviewImage == null && AvatarSource != null) ? Visibility.Visible : Visibility.Collapsed;
         public Visibility HasTextOnly => PreviewImage == null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility HasAvatar => AvatarSource != null ? Visibility.Visible : Visibility.Collapsed;
         public Visibility IsVideo => !string.IsNullOrEmpty(VideoUrl) ? Visibility.Visible : Visibility.Collapsed;
+        public List<StorySlide> Slides { get; set; } = new List<StorySlide>();
     }
 
     public class PollOptionView
@@ -101,7 +131,7 @@ namespace FynzBerryW10M.Models
             get
             {
                 if (Timestamp <= 0) return "";
-                try { return System.DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).ToLocalTime().ToString("HH:mm"); }
+                try { return DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).ToLocalTime().ToString("HH:mm"); }
                 catch { return ""; }
             }
         }
@@ -139,6 +169,7 @@ namespace FynzBerryW10M.Models
         public string Text { get; set; }
         public string ImageUrl { get; set; }
         public string VideoUrl { get; set; }
+        public bool AutoPlayVideo { get; set; } = true;
         public ImageSource AvatarSource { get; set; }
         public ImageSource MediaSource { get; set; }
         public Visibility HasAvatar => AvatarSource != null ? Visibility.Visible : Visibility.Collapsed;
@@ -146,6 +177,16 @@ namespace FynzBerryW10M.Models
         public Visibility HasText => !string.IsNullOrWhiteSpace(Text) ? Visibility.Visible : Visibility.Collapsed;
         public Visibility HasImage => MediaSource != null ? Visibility.Visible : Visibility.Collapsed;
         public Visibility HasVideo => !string.IsNullOrEmpty(VideoUrl) ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility ShowInlineVideo => (!string.IsNullOrEmpty(VideoUrl) && AutoPlayVideo) ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility ShowVideoButton => (!string.IsNullOrEmpty(VideoUrl) && !AutoPlayVideo) ? Visibility.Visible : Visibility.Collapsed;
+        public Uri VideoSourceUri
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(VideoUrl)) return null;
+                try { return new Uri(VideoUrl); } catch { return null; }
+            }
+        }
         public int Likes { get; set; }
         public int Comments { get; set; }
         public long Timestamp { get; set; }
@@ -157,7 +198,7 @@ namespace FynzBerryW10M.Models
             get
             {
                 if (Timestamp <= 0) return "";
-                try { return System.DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).ToLocalTime().ToString("dd MMM HH:mm"); }
+                try { return DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).ToLocalTime().ToString("dd MMM HH:mm"); }
                 catch { return ""; }
             }
         }

@@ -1,0 +1,186 @@
+<Page
+    x:Class="FynzBerryW10M.Pages.StoryViewerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="#000000">
+
+    <Grid>
+        <!-- Layer 1: Background Warna (Untuk Story Teks) -->
+        <Grid x:Name="TextStoryBg" Background="#7C3AED" Visibility="Collapsed">
+            <TextBlock x:Name="TextStoryBody"
+                       Foreground="White"
+                       FontSize="26"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Margin="28" />
+        </Grid>
+
+        <!-- Layer 2: Foto Story Fullscreen -->
+        <Image x:Name="StoryImage"
+               Stretch="Uniform"
+               HorizontalAlignment="Stretch"
+               VerticalAlignment="Stretch"
+               Visibility="Collapsed" />
+
+        <!-- Layer 3: Video Story Fullscreen Langsung Play -->
+        <MediaElement x:Name="StoryVideo"
+                      AutoPlay="False"
+                      AreTransportControlsEnabled="False"
+                      Stretch="Uniform"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch"
+                      Visibility="Collapsed"
+                      MediaEnded="StoryVideo_MediaEnded"
+                      MediaFailed="StoryVideo_MediaFailed" />
+
+        <!-- Tombol Play Manual jika AutoPlay Video Story Dimatikan -->
+        <Button x:Name="ManualPlayBtn"
+                Visibility="Collapsed"
+                Width="68"
+                Height="68"
+                CornerRadius="34"
+                Background="#99000000"
+                BorderBrush="White"
+                BorderThickness="2"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Click="ManualPlayBtn_Click">
+            <Viewbox Width="28" Height="28">
+                <Path Data="M8,5 L19,12 L8,19 Z" Fill="White" />
+            </Viewbox>
+        </Button>
+
+        <!-- Area Tap Kiri / Kanan untuk Pindah Slide -->
+        <Grid Background="Transparent" Tapped="StoryCanvas_Tapped" />
+
+        <!-- Caption di atas bar balas jika ada media + caption -->
+        <Border x:Name="MediaCaptionBar"
+                Visibility="Collapsed"
+                Background="#99000000"
+                VerticalAlignment="Bottom"
+                Margin="14,0,14,76"
+                Padding="12,8"
+                CornerRadius="10">
+            <TextBlock x:Name="MediaCaptionText"
+                       Foreground="White"
+                       FontSize="14"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center" />
+        </Border>
+
+        <!-- Top Overlay: Progress Bar + Header -->
+        <StackPanel VerticalAlignment="Top" Padding="10,12,10,16">
+            <StackPanel.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#CC000000" Offset="0" />
+                    <GradientStop Color="#00000000" Offset="1" />
+                </LinearGradientBrush>
+            </StackPanel.Background>
+
+            <Grid x:Name="ProgressBarsGrid" Height="3" Margin="2,0,2,10" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Grid Width="38" Height="38" Margin="0,0,10,0">
+                    <Border CornerRadius="19" Background="#0089C9">
+                        <TextBlock x:Name="AuthorInitialText" Text="F" Foreground="White" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Border CornerRadius="19">
+                        <Image x:Name="AuthorAvatarImg" Stretch="UniformToFill" />
+                    </Border>
+                </Grid>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="AuthorNameText" Text="User" Foreground="White" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="StoryTimeText" Text="Baru saja" Foreground="#CBD5E1" FontSize="11.5" />
+                </StackPanel>
+
+                <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="8" Click="ShareStoryBtn_Click">
+                    <Viewbox Width="20" Height="20">
+                        <Path Data="M18,16.08 C17.24,16.08 16.56,16.38 16.04,16.85 L8.91,12.7 C8.96,12.47 9,12.24 9,12 C9,11.76 8.96,11.53 8.91,11.3 L15.96,7.19 C16.5,7.69 17.21,8 18,8 A3,3 0 1,0 15,5 C15,5.24 15.04,5.47 15.09,5.7 L8.04,9.81 C7.5,9.31 6.79,9 6,9 A3,3 0 1,0 6,15 C6.79,15 7.5,14.69 8.04,14.19 L15.16,18.35 C15.11,18.56 15.08,18.78 15.08,19 A2.92,2.92 0 1,0 18,16.08 Z" Fill="White" />
+                    </Viewbox>
+                </Button>
+
+                <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="8" Click="CloseBtn_Click">
+                    <Viewbox Width="20" Height="20">
+                        <Path Data="M19,6.41 L17.59,5 L12,10.59 L6.41,5 L5,6.41 L10.59,12 L5,17.59 L6.41,19 L12,13.41 L17.59,19 L19,17.59 L13.41,12 Z" Fill="White" />
+                    </Viewbox>
+                </Button>
+            </Grid>
+        </StackPanel>
+
+        <!-- Bottom Overlay: Balas Story + Kirim + Suka -->
+        <Grid VerticalAlignment="Bottom" Padding="12,12,12,14">
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#00000000" Offset="0" />
+                    <GradientStop Color="#CC000000" Offset="1" />
+                </LinearGradientBrush>
+            </Grid.Background>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Border Background="#33FFFFFF" BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="22" Padding="12,2" Margin="0,0,8,0">
+                <TextBox x:Name="ReplyBox"
+                         PlaceholderText="Balas story..."
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Foreground="White"
+                         FontSize="14"
+                         GotFocus="ReplyBox_GotFocus"
+                         LostFocus="ReplyBox_LostFocus" />
+            </Border>
+
+            <Button Grid.Column="1"
+                    Width="44"
+                    Height="44"
+                    CornerRadius="22"
+                    Background="#0089C9"
+                    BorderThickness="0"
+                    Margin="0,0,8,0"
+                    Click="SendReplyBtn_Click">
+                <Viewbox Width="18" Height="18">
+                    <Path Data="M2,21 L23,12 L2,3 L2,10 L17,12 L2,14 Z" Fill="White" />
+                </Viewbox>
+            </Button>
+
+            <Button Grid.Column="2"
+                    x:Name="LikeStoryBtn"
+                    Width="44"
+                    Height="44"
+                    CornerRadius="22"
+                    Background="#33FFFFFF"
+                    BorderBrush="#66FFFFFF"
+                    BorderThickness="1"
+                    Click="LikeStoryBtn_Click">
+                <Viewbox Width="20" Height="20">
+                    <Path x:Name="HeartPath" Data="M12,21.35 L10.55,20.03 C5.4,15.36 2,12.28 2,8.5 C2,5.42 4.42,3 7.5,3 C9.24,3 10.91,3.81 12,5.09 C13.09,3.81 14.76,3 16.5,3 C19.58,3 22,5.42 22,8.5 C22,12.28 18.6,15.36 13.45,20.04 L12,21.35 Z" Fill="Transparent" Stroke="White" StrokeThickness="1.8" />
+                </Viewbox>
+            </Button>
+        </Grid>
+
+        <!-- Toast feedback -->
+        <Border x:Name="ToastBar"
+                Visibility="Collapsed"
+                Background="#DD0F172A"
+                CornerRadius="16"
+                Padding="14,7"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,78">
+            <TextBlock x:Name="ToastText" Foreground="White" FontSize="12.5" />
+        </Border>
+    </Grid>
+</Page>

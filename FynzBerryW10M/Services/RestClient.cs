@@ -12,6 +12,15 @@ namespace FynzBerryW10M.Services
             Timeout = TimeSpan.FromSeconds(15)
         };
 
+        static RestClient()
+        {
+            try
+            {
+                Client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "FynzBerryW10M/1.6");
+            }
+            catch { }
+        }
+
         public static async Task<string> GetAsync(string url)
         {
             try

@@ -23,6 +23,7 @@ namespace FynzBerryW10M.Pages
         private string _sigFeeds = "";
         private string _sigContacts = "";
         private string _sigChannels = "";
+        private static bool _updateCheckedOnce = false;
 
         public MainPage()
         {
@@ -83,6 +84,16 @@ namespace FynzBerryW10M.Pages
                     AssetStatusText.Text = "Asset server: " + RemoteAssetHelper.LastStatus;
                 }
                 await Task.WhenAll(LoadChatsAsync(), LoadStoriesAsync(), LoadFeedAsync(), LoadContactsAsync(), LoadGroupsAndChannelsAsync());
+                if (!_updateCheckedOnce)
+                {
+                    _updateCheckedOnce = true;
+                    var uInfo = await UpdateHelper.CheckUpdateAsync();
+                    if (uInfo.HasUpdate)
+                    {
+                        UpdateBannerBtn.Content = "Update v" + uInfo.LatestVersion + " tersedia — Ketuk untuk pasang";
+                        UpdateBannerBtn.Visibility = Visibility.Visible;
+                    }
+                }
             }
             finally { _syncing = false; }
         }
@@ -214,7 +225,7 @@ namespace FynzBerryW10M.Pages
         private void RenderStories(string raw)
         {
 
-            var list = new List<JsonObject>();
+            var rawItems = new List<KeyValuePair<string, JsonObject>>();
             try
             {
                 var root = JsonObject.Parse(raw);
@@ -224,45 +235,69 @@ namespace FynzBerryW10M.Pages
                     if (kv.Value.ValueType != JsonValueType.Object) continue;
                     var o = kv.Value.GetObject();
                     long ts = GetLong(o, "timestamp", 0);
-                    if (ts >= cutoff || list.Count < 8) list.Add(o);
+                    if (ts >= cutoff || rawItems.Count < 8)
+                        rawItems.Add(new KeyValuePair<string, JsonObject>(kv.Key, o));
                 }
 
-                list = list.OrderByDescending(o => GetLong(o, "timestamp", 0)).ToList();
+                rawItems = rawItems.OrderByDescending(x => GetLong(x.Value, "timestamp", 0)).ToList();
 
-                var grouped = new Dictionary<string, List<JsonObject>>(StringComparer.OrdinalIgnoreCase);
-                foreach (var st in list)
+                var grouped = new Dictionary<string, List<KeyValuePair<string, JsonObject>>>(StringComparer.OrdinalIgnoreCase);
+                foreach (var st in rawItems)
                 {
-                    string aPin = GetStr(st, "authorPin", GetStr(st, "authorName", "USER")).Trim().ToUpperInvariant();
-                    if (!grouped.ContainsKey(aPin)) grouped[aPin] = new List<JsonObject>();
+                    string aPin = GetStr(st.Value, "authorPin", GetStr(st.Value, "authorName", "USER")).Trim().ToUpperInvariant();
+                    if (!grouped.ContainsKey(aPin)) grouped[aPin] = new List<KeyValuePair<string, JsonObject>>();
                     grouped[aPin].Add(st);
                 }
 
                 var cards = new List<StoryItem>();
                 foreach (var entry in grouped.Take(20))
                 {
-                    var latest = entry.Value[0];
                     var prof = ProfileCache.Get(entry.Key);
-                    string author = GetStr(latest, "authorName", prof != null ? prof.Name : entry.Key);
-                    string rawCap = GetStr(latest, "caption", GetStr(latest, "content", GetStr(latest, "text", "")));
-                    Brush bgBrush = new SolidColorBrush(Color.FromArgb(255, 124, 58, 237));
-                    if (rawCap.StartsWith("[BG:") && rawCap.IndexOf(']') > 4)
+                    string avUrl = prof != null ? prof.PhotoUrl : "";
+                    var slides = new List<StorySlide>();
+                    foreach (var pair in entry.Value.OrderBy(x => GetLong(x.Value, "timestamp", 0)))
                     {
-                        string hex = rawCap.Substring(4, rawCap.IndexOf(']') - 4).Trim();
-                        bgBrush = MediaHelper.ParseHexBrush(hex, Color.FromArgb(255, 124, 58, 237));
-                        rawCap = rawCap.Substring(rawCap.IndexOf(']') + 1).Trim();
+                        var so = pair.Value;
+                        string sAuthor = GetStr(so, "authorName", prof != null ? prof.Name : entry.Key);
+                        string sCap = GetStr(so, "caption", GetStr(so, "content", GetStr(so, "text", "")));
+                        Brush sBg = new SolidColorBrush(Color.FromArgb(255, 124, 58, 237));
+                        if (sCap.StartsWith("[BG:") && sCap.IndexOf(']') > 4)
+                        {
+                            string hex = sCap.Substring(4, sCap.IndexOf(']') - 4).Trim();
+                            sBg = MediaHelper.ParseHexBrush(hex, Color.FromArgb(255, 124, 58, 237));
+                            sCap = sCap.Substring(sCap.IndexOf(']') + 1).Trim();
+                        }
+                        var spm = MediaHelper.Parse(so, sCap);
+                        slides.Add(new StorySlide
+                        {
+                            Id = pair.Key,
+                            AuthorPin = entry.Key,
+                            AuthorName = sAuthor,
+                            AvatarUrl = string.IsNullOrEmpty(avUrl) ? GetStr(so, "photoUrl", "") : avUrl,
+                            Caption = string.IsNullOrEmpty(spm.CleanText) ? (string.IsNullOrEmpty(spm.VideoUrl) ? "Foto" : "Video") : spm.CleanText,
+                            ImageUrl = spm.ImageUrl,
+                            VideoUrl = spm.VideoUrl,
+                            CardBackground = sBg,
+                            Timestamp = GetLong(so, "timestamp", 0)
+                        });
                     }
-                    var pm = MediaHelper.Parse(latest, rawCap);
-                    string displayTitle = entry.Value.Count > 1 ? author + " (" + entry.Value.Count + ")" : author;
+
+                    var latestSlide = slides[slides.Count - 1];
+                    string displayTitle = slides.Count > 1 ? latestSlide.AuthorName + " (" + slides.Count + ")" : latestSlide.AuthorName;
                     cards.Add(new StoryItem
                     {
+                        StoryId = latestSlide.Id,
                         AuthorPin = entry.Key,
-                        AuthorName = author,
+                        AuthorName = latestSlide.AuthorName,
                         DisplayTitle = displayTitle,
-                        Caption = string.IsNullOrEmpty(pm.CleanText) ? (string.IsNullOrEmpty(pm.VideoUrl) ? "Foto" : "Video") : pm.CleanText,
-                        MediaUrl = pm.ImageUrl,
-                        VideoUrl = pm.VideoUrl,
-                        CardBackground = bgBrush,
-                        PreviewImage = MediaHelper.ToImageSource(pm.ImageUrl)
+                        Caption = latestSlide.Caption,
+                        MediaUrl = latestSlide.ImageUrl,
+                        VideoUrl = latestSlide.VideoUrl,
+                        Timestamp = latestSlide.Timestamp,
+                        CardBackground = latestSlide.CardBackground,
+                        PreviewImage = MediaHelper.ToImageSource(latestSlide.ImageUrl),
+                        AvatarSource = MediaHelper.ToImageSource(latestSlide.AvatarUrl),
+                        Slides = slides
                     });
                 }
 
@@ -317,6 +352,7 @@ namespace FynzBerryW10M.Pages
                         Text = pm.CleanText,
                         ImageUrl = pm.ImageUrl,
                         VideoUrl = pm.VideoUrl,
+                        AutoPlayVideo = SessionStore.AutoPlayFeedVideo,
                         AvatarSource = MediaHelper.ToImageSource(avUrl),
                         MediaSource = MediaHelper.ToImageSource(pm.ImageUrl),
                         Likes = likes,
@@ -569,30 +605,37 @@ namespace FynzBerryW10M.Pages
             }
         }
 
-        private async void StoryCard_Click(object sender, RoutedEventArgs e)
+        private void StoryCard_Click(object sender, RoutedEventArgs e)
         {
             var story = (sender as Button)?.Tag as StoryItem;
             if (story == null) return;
-
-            var panel = new StackPanel();
-            if (story.PreviewImage != null)
+            if (story.Slides != null && story.Slides.Count > 0)
             {
-                panel.Children.Add(new Image { Source = story.PreviewImage, Stretch = Stretch.Uniform, MaxHeight = 320, Margin = new Thickness(0, 0, 0, 10) });
+                StoryViewerPage.PendingSlides = story.Slides;
             }
-            panel.Children.Add(new TextBlock { Text = story.Caption, TextWrapping = TextWrapping.Wrap });
-
-            var dlg = new ContentDialog
+            else
             {
-                Title = story.AuthorName,
-                Content = panel,
-                SecondaryButtonText = "Tutup"
-            };
-            if (!string.IsNullOrEmpty(story.VideoUrl))
-            {
-                dlg.PrimaryButtonText = "Putar Video";
-                dlg.PrimaryButtonClick += async (s, args) => await Launcher.LaunchUriAsync(new Uri(story.VideoUrl));
+                StoryViewerPage.PendingSlides = new List<StorySlide>
+                {
+                    new StorySlide
+                    {
+                        Id = story.StoryId,
+                        AuthorPin = story.AuthorPin,
+                        AuthorName = story.AuthorName,
+                        Caption = story.Caption,
+                        ImageUrl = story.MediaUrl,
+                        VideoUrl = story.VideoUrl,
+                        CardBackground = story.CardBackground,
+                        Timestamp = story.Timestamp
+                    }
+                };
             }
-            await dlg.ShowAsync();
+            Frame.Navigate(typeof(StoryViewerPage));
+        }
+
+        private void SettingsBtn_Click(object sender, RoutedEventArgs e)
+        {
+            Frame.Navigate(typeof(SettingsPage));
         }
 
         private async void OpenVideoBtn_Click(object sender, RoutedEventArgs e)

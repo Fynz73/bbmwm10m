@@ -30,6 +30,28 @@ namespace FynzBerryW10M.Services
             set => Settings.Values["status"] = value ?? "Ada";
         }
 
+        public static bool AutoPlayFeedVideo
+        {
+            get
+            {
+                if (Settings.Values.ContainsKey("autoplay_feed_video"))
+                    return (bool)Settings.Values["autoplay_feed_video"];
+                return true;
+            }
+            set => Settings.Values["autoplay_feed_video"] = value;
+        }
+
+        public static bool AutoPlayStoryVideo
+        {
+            get
+            {
+                if (Settings.Values.ContainsKey("autoplay_story_video"))
+                    return (bool)Settings.Values["autoplay_story_video"];
+                return true;
+            }
+            set => Settings.Values["autoplay_story_video"] = value;
+        }
+
         public static bool IsLoggedIn() => !string.IsNullOrWhiteSpace(Pin);
 
         public static void Clear()

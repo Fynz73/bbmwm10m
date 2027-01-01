@@ -7,6 +7,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -22,11 +23,18 @@
                 <TextBlock Text="FynzBerry BBM" FontSize="17" FontWeight="Bold" Foreground="White" />
                 <TextBlock x:Name="HeaderSub" Text="PIN: -" FontSize="11" Foreground="#E0F2FE" />
             </StackPanel>
-            
+            <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="8,4" Click="SettingsBtn_Click">
+                <Viewbox Width="21" Height="21">
+                    <Path Data="M19.14,12.94 C19.18,12.64 19.2,12.33 19.2,12 C19.2,11.68 19.18,11.36 19.13,11.06 L21.16,9.48 C21.34,9.34 21.39,9.07 21.28,8.87 L19.36,5.55 C19.24,5.33 18.99,5.26 18.77,5.33 L16.38,6.29 C15.88,5.91 15.35,5.59 14.76,5.35 L14.4,2.81 C14.36,2.57 14.16,2.4 13.92,2.4 L10.08,2.4 C9.84,2.4 9.65,2.57 9.61,2.81 L9.25,5.35 C8.66,5.59 8.12,5.92 7.63,6.29 L5.24,5.33 C5.02,5.25 4.77,5.33 4.65,5.55 L2.74,8.87 C2.62,9.08 2.66,9.34 2.86,9.48 L4.89,11.06 C4.84,11.36 4.8,11.69 4.8,12 C4.8,12.31 4.82,12.64 4.87,12.94 L2.84,14.52 C2.66,14.66 2.61,14.93 2.72,15.13 L4.64,18.45 C4.76,18.67 5.01,18.74 5.23,18.67 L7.62,17.71 C8.12,18.09 8.65,18.41 9.24,18.65 L9.6,21.19 C9.65,21.43 9.84,21.6 10.08,21.6 L13.92,21.6 C14.16,21.6 14.36,21.43 14.39,21.19 L14.75,18.65 C15.34,18.41 15.88,18.09 16.37,17.71 L18.76,18.67 C18.98,18.75 19.23,18.67 19.35,18.45 L21.27,15.13 C21.39,14.91 21.34,14.66 21.15,14.52 L19.14,12.94 Z M12,15.6 A3.6,3.6 0 1,1 12,8.4 A3.6,3.6 0 1,1 12,15.6 Z" Fill="White" />
+                </Viewbox>
+            </Button>
         </Grid>
 
+        <!-- Banner Update Otomatis (Muncul jika ada versi baru) -->
+        <Button Grid.Row="1" x:Name="UpdateBannerBtn" Visibility="Collapsed" Background="#059669" Foreground="White" HorizontalAlignment="Stretch" Padding="10,7" FontSize="12" FontWeight="SemiBold" Click="SettingsBtn_Click" />
+
         <!-- Native 5-Tab Pivot -->
-        <Pivot Grid.Row="1" x:Name="MainPivot" Foreground="White">
+        <Pivot Grid.Row="2" x:Name="MainPivot" Foreground="White">
             <!-- 1. CHATS -->
             <PivotItem Header="Chats" Margin="0">
                 <ListView x:Name="ChatsList" IsItemClickEnabled="True" ItemClick="ChatsList_ItemClick" Padding="8,6">
@@ -92,12 +100,16 @@
                                         <Button Padding="0" Margin="0,0,8,0" Background="Transparent" BorderThickness="0" Click="StoryCard_Click" Tag="{Binding}">
                                             <Border Width="92" Height="124" CornerRadius="12" Background="{Binding CardBackground}" BorderBrush="#38BDF8" BorderThickness="1.5">
                                                 <Grid>
+                                                    <Image Source="{Binding AvatarSource}" Stretch="UniformToFill" Visibility="{Binding HasAvatarFallback}" Opacity="0.88" />
                                                     <Image Source="{Binding PreviewImage}" Stretch="UniformToFill" Visibility="{Binding HasImage}" />
-                                                    <TextBlock Text="{Binding Caption}" Visibility="{Binding HasTextOnly}" Foreground="White" FontSize="11" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" Margin="6" />
+                                                    <Border Background="#66000000" Visibility="{Binding HasAvatarFallback}" />
+                                                    <TextBlock Text="{Binding Caption}" Visibility="{Binding HasTextOnly}" Foreground="White" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" Margin="6" />
                                                     <Border Background="#99000000" Width="28" Height="28" CornerRadius="14" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsVideo}">
-                                                        <TextBlock Text="▶" Foreground="White" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        <Viewbox Width="13" Height="13">
+                                                            <Path Data="M8,5 L19,12 L8,19 Z" Fill="White" />
+                                                        </Viewbox>
                                                     </Border>
-                                                    <Border Background="#B0000000" VerticalAlignment="Bottom" Padding="5,3">
+                                                    <Border Background="#C0000000" VerticalAlignment="Bottom" Padding="5,3">
                                                         <TextBlock Text="{Binding DisplayTitle}" Foreground="White" FontSize="10.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                     </Border>
                                                 </Grid>
@@ -149,7 +161,10 @@
                                             <Image Source="{Binding MediaSource}" Stretch="Uniform" MaxHeight="320" />
                                         </Border>
 
-                                        <Button Content="▶ Putar Video" Visibility="{Binding HasVideo}" Background="#0369A1" Foreground="White" Margin="0,0,0,8" Click="OpenVideoBtn_Click" Tag="{Binding VideoUrl}" />
+                                        <Border CornerRadius="8" Background="#000000" Margin="0,0,0,8" Visibility="{Binding ShowInlineVideo}">
+                                            <MediaElement Source="{Binding VideoSourceUri}" AutoPlay="True" AreTransportControlsEnabled="True" Stretch="Uniform" MaxHeight="300" />
+                                        </Border>
+                                        <Button Content="▶ Putar Video" Visibility="{Binding ShowVideoButton}" Background="#0369A1" Foreground="White" Margin="0,0,0,8" Click="OpenVideoBtn_Click" Tag="{Binding VideoUrl}" />
 
                                         <StackPanel Orientation="Horizontal">
                                             <Button Content="{Binding LikesLabel}" Background="#1E293B" Foreground="#F1F5F9" Padding="12,5" FontSize="12.5" Margin="0,0,8,0" Click="LikeFeedBtn_Click" Tag="{Binding Id}" />
