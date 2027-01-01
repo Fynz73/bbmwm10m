@@ -126,7 +126,8 @@ namespace FynzBerryW10M.Pages
                 try
                 {
                     StoryVideo.AutoPlay = SessionStore.AutoPlayStoryVideo;
-                    StoryVideo.Source = new Uri(s.VideoUrl);
+                    string vUrl = MediaHelper.NormalizeVideoUrl(s.VideoUrl);
+                    if (!string.IsNullOrEmpty(vUrl)) StoryVideo.Source = new Uri(vUrl);
                     if (!SessionStore.AutoPlayStoryVideo)
                         ManualPlayBtn.Visibility = Visibility.Visible;
                 }

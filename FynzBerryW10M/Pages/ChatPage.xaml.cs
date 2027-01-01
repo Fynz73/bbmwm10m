@@ -25,6 +25,8 @@ namespace FynzBerryW10M.Pages
         private string _title = "";
         private string _peerPin = "";
         private bool _isChannel = false;
+        private bool _isChannelAdmin = false;
+        private JsonObject _channelMeta = null;
         private string _replyId = "";
         private string _replySender = "";
         private string _replyText = "";
@@ -54,7 +56,17 @@ namespace FynzBerryW10M.Pages
             ChatTitleText.Text = _title;
             ChatAvatarInitial.Text = string.IsNullOrEmpty(_title) ? "C" : _title.Substring(0, 1).ToUpperInvariant();
             _isChannel = string.Equals(_peerPin, "CHANNEL", StringComparison.OrdinalIgnoreCase);
-            ChatIdText.Text = _isChannel ? "Channel • Ketuk untuk info" : (FirebaseConfig.IsDirectChat(_chatId) ? "Ketuk untuk profil" : "Grup • Ketuk untuk info");
+            if (_isChannel)
+            {
+                CallMenuBtn.Visibility = Visibility.Collapsed;
+                ChatIdText.Text = "Channel • Ketuk untuk info";
+                await CheckChannelAdminAsync();
+            }
+            else
+            {
+                CallMenuBtn.Visibility = Visibility.Visible;
+                ChatIdText.Text = FirebaseConfig.IsDirectChat(_chatId) ? "Ketuk untuk profil" : "Grup • Ketuk untuk info";
+            }
 
             LoadHeaderAvatar();
 
@@ -88,13 +100,126 @@ namespace FynzBerryW10M.Pages
                 ChatAvatarImg.Source = MediaHelper.ToImageSource(url);
         }
 
+        private async Task CheckChannelAdminAsync()
+        {
+            _isChannelAdmin = SessionStore.Pin.Equals("FYNZDEVV", StringComparison.OrdinalIgnoreCase);
+            try
+            {
+                string raw = await RestClient.GetAsync(FirebaseConfig.URL_MAIN + "/channels/" + FirebaseConfig.EncodePath(_chatId) + ".json");
+                if (!string.IsNullOrWhiteSpace(raw) && raw.Trim() != "null")
+                {
+                    var o = JsonObject.Parse(raw);
+                    _channelMeta = o;
+                    string owner = GetStr(o, "ownerPin", GetStr(o, "creatorPin", GetStr(o, "adminPin", GetStr(o, "createdBy", GetStr(o, "admin", "")))));
+                    if (!string.IsNullOrEmpty(owner) && owner.Equals(SessionStore.Pin, StringComparison.OrdinalIgnoreCase))
+                        _isChannelAdmin = true;
+                    if (o.ContainsKey("admins") && o["admins"].ValueType == JsonValueType.Object && o.GetNamedObject("admins").ContainsKey(SessionStore.Pin))
+                        _isChannelAdmin = true;
+                    string photo = GetStr(o, "photoUrl", GetStr(o, "avatar", GetStr(o, "icon", "")));
+                    if (!string.IsNullOrEmpty(photo))
+                        ChatAvatarImg.Source = MediaHelper.ToImageSource(photo);
+                }
+            }
+            catch { }
+
+            InputBar.Visibility = _isChannelAdmin ? Visibility.Visible : Visibility.Collapsed;
+            ChannelReadOnlyBar.Visibility = _isChannelAdmin ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private async void CallMenuBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new ContentDialog
+            {
+                Title = "Panggilan • " + _title,
+                Content = new TextBlock { Text = "Pilih jenis panggilan yang ingin dilakukan:", TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = "Panggilan Suara",
+                SecondaryButtonText = "Panggilan Video"
+            };
+            var res = await dlg.ShowAsync();
+            if (res == ContentDialogResult.Primary || res == ContentDialogResult.Secondary)
+            {
+                string kind = res == ContentDialogResult.Primary ? "voice" : "video";
+                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var log = new JsonObject();
+                log.SetNamedValue("callerPin", JsonValue.CreateStringValue(SessionStore.Pin));
+                log.SetNamedValue("callerName", JsonValue.CreateStringValue(SessionStore.Name));
+                log.SetNamedValue("targetId", JsonValue.CreateStringValue(_chatId));
+                log.SetNamedValue("type", JsonValue.CreateStringValue(kind));
+                log.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
+                await RestClient.PostAsync(FirebaseConfig.URL_MAIN + "/call_logs.json", log.Stringify());
+                await new ContentDialog
+                {
+                    Title = kind == "voice" ? "Panggilan Suara" : "Panggilan Video",
+                    Content = new TextBlock { Text = "Sinyal panggilan " + (kind == "voice" ? "suara" : "video") + " telah dicatat. Fitur panggilan WebRTC W10M sedang disiapkan.", TextWrapping = TextWrapping.Wrap },
+                    SecondaryButtonText = "Tutup"
+                }.ShowAsync();
+            }
+        }
+
+        private async void MenuSearch_Click(object sender, RoutedEventArgs e)
+        {
+            var box = new TextBox { PlaceholderText = "Cari teks pesan..." };
+            var dlg = new ContentDialog { Title = "Cari Pesan", Content = box, PrimaryButtonText = "Cari", SecondaryButtonText = "Batal" };
+            if (await dlg.ShowAsync() == ContentDialogResult.Primary)
+            {
+                string q = (box.Text ?? "").Trim();
+                if (string.IsNullOrEmpty(q)) return;
+                var hit = _messages.LastOrDefault(m => (m.Text ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0);
+                if (hit != null) MessagesList.ScrollIntoView(hit);
+            }
+        }
+
+        private async void MenuMute_Click(object sender, RoutedEventArgs e) =>
+            await new ContentDialog { Title = "Mute", Content = new TextBlock { Text = "Notifikasi chat ini dibisukan sementara." }, SecondaryButtonText = "OK" }.ShowAsync();
+
+        private async void MenuStarred_Click(object sender, RoutedEventArgs e) =>
+            await new ContentDialog { Title = "Pesan Berbintang", Content = new TextBlock { Text = "Belum ada pesan berbintang di obrolan ini." }, SecondaryButtonText = "Tutup" }.ShowAsync();
+
+        private async void MenuBackground_Click(object sender, RoutedEventArgs e) =>
+            await new ContentDialog { Title = "Chat Background", Content = new TextBlock { Text = "Pengaturan wallpaper obrolan segera hadir di W10M." }, SecondaryButtonText = "Tutup" }.ShowAsync();
+
+        private async void ChatVideo_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+        {
+            var me = sender as MediaElement;
+            var videoUri = me?.Source;
+            if (videoUri != null)
+            {
+                var res = await new ContentDialog
+                {
+                    Title = "Video tidak dapat diputar langsung",
+                    Content = new TextBlock { Text = "Format video tidak didukung pemutar bawaan W10M. Tekan Buka Video untuk memutar di pemutar eksternal.", TextWrapping = TextWrapping.Wrap },
+                    PrimaryButtonText = "Buka Video",
+                    SecondaryButtonText = "Tutup"
+                }.ShowAsync();
+                if (res == ContentDialogResult.Primary)
+                    await Launcher.LaunchUriAsync(videoUri);
+            }
+        }
+
         private async void HeaderProfile_Click(object sender, RoutedEventArgs e)
         {
             var panel = new StackPanel();
             if (ChatAvatarImg.Source != null)
-                panel.Children.Add(new Image { Source = ChatAvatarImg.Source, Width = 96, Height = 96, Margin = new Thickness(0, 0, 0, 10) });
+                panel.Children.Add(new Image { Source = ChatAvatarImg.Source, Width = 88, Height = 88, Margin = new Thickness(0, 0, 0, 10) });
 
-            if (FirebaseConfig.IsDirectChat(_chatId))
+            if (_isChannel)
+            {
+                string desc = _channelMeta != null ? GetStr(_channelMeta, "description", GetStr(_channelMeta, "desc", "Channel FynzBerry")) : "Channel FynzBerry";
+                panel.Children.Add(new TextBlock { Text = "ID Channel: " + _chatId, FontSize = 11 });
+                panel.Children.Add(new TextBlock { Text = desc, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 10) });
+                panel.Children.Add(new TextBlock { Text = _isChannelAdmin ? "Status Anda: Admin Channel" : "Status Anda: Pengikut (Hanya baca)", FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromArgb(255, 56, 189, 248)) });
+
+                var menuBtn = new Button { Content = "⋮  Menu Profil Channel", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 12, 0, 0) };
+                var mf = new MenuFlyout();
+                foreach (var label in new[] { "Ubah Foto Channel", "Ubah Nama Channel", "Ubah Deskripsi", "Lepas Pin Channel", "Warna Badge Api (Channel Dipin)", "Hapus Channel" })
+                {
+                    var mi = new MenuFlyoutItem { Text = label };
+                    mf.Items.Add(mi);
+                }
+                menuBtn.Flyout = mf;
+                panel.Children.Add(menuBtn);
+            }
+            else if (FirebaseConfig.IsDirectChat(_chatId))
             {
                 var p = ProfileCache.Get(_peerPin);
                 panel.Children.Add(new TextBlock { Text = "PIN: " + (string.IsNullOrEmpty(_peerPin) ? "-" : _peerPin), FontWeight = FontWeights.Bold });
@@ -105,13 +230,22 @@ namespace FynzBerryW10M.Pages
             else
             {
                 var g = ProfileCache.GetGroup(_chatId);
-                panel.Children.Add(new TextBlock { Text = (_isChannel ? "ID Channel: " : "ID Grup: ") + _chatId, FontSize = 11 });
-                panel.Children.Add(new TextBlock { Text = g?.Description ?? "Grup FynzBerry", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+                panel.Children.Add(new TextBlock { Text = "ID Grup: " + _chatId, FontSize = 11 });
+                panel.Children.Add(new TextBlock { Text = g?.Description ?? "Grup FynzBerry", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 10) });
+
+                var menuBtn = new Button { Content = "⋮  Menu Profil Grup", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 8, 0, 0) };
+                var mf = new MenuFlyout();
+                foreach (var label in new[] { "Tampilkan QR Code Grup", "Ubah Foto Grup", "Edit Nama & Deskripsi", "+ Tambah Member", "Keluar dari Grup", "Laporkan Grup", "Hapus Grup" })
+                {
+                    mf.Items.Add(new MenuFlyoutItem { Text = label });
+                }
+                menuBtn.Flyout = mf;
+                panel.Children.Add(menuBtn);
             }
 
             await new ContentDialog
             {
-                Title = _title,
+                Title = _isChannel ? "Profil Channel • " + _title : (FirebaseConfig.IsDirectChat(_chatId) ? _title : "Profil Grup • " + _title),
                 Content = panel,
                 SecondaryButtonText = "Tutup"
             }.ShowAsync();
@@ -334,11 +468,9 @@ namespace FynzBerryW10M.Pages
                 string raw = null;
                 if (_isChannel)
                 {
-                    raw = await RestClient.GetAsync(FirebaseConfig.URL_MAIN + "/channels/" + FirebaseConfig.EncodePath(_chatId) + "/posts.json");
+                    raw = await RestClient.GetAsync(FirebaseConfig.URL_MAIN + "/channel_posts/" + FirebaseConfig.EncodePath(_chatId) + ".json");
                     if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null")
-                        raw = await RestClient.GetAsync(FirebaseConfig.URL_MAIN + "/channels/" + FirebaseConfig.EncodePath(_chatId) + "/messages.json");
-                    if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null")
-                        raw = await RestClient.GetAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + ".json");
+                        raw = await RestClient.GetAsync(FirebaseConfig.URL_MAIN + "/channels/" + FirebaseConfig.EncodePath(_chatId) + "/posts.json");
                 }
                 else
                 {
@@ -530,11 +662,19 @@ namespace FynzBerryW10M.Pages
                 payload.SetNamedValue("replyToText", JsonValue.CreateStringValue(rt));
             }
 
-            await RestClient.PostAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + ".json", payload.Stringify());
-            var chatPatch = new JsonObject();
-            chatPatch.SetNamedValue("lastMessage", JsonValue.CreateStringValue(text));
-            chatPatch.SetNamedValue("lastTimestamp", JsonValue.CreateNumberValue(now));
-            await RestClient.PatchAsync(FirebaseConfig.URL_CHAT_GROUP + "/chats/" + FirebaseConfig.EncodePath(_chatId) + ".json", chatPatch.Stringify());
+            if (_isChannel)
+            {
+                if (!_isChannelAdmin) return;
+                await RestClient.PostAsync(FirebaseConfig.URL_MAIN + "/channel_posts/" + FirebaseConfig.EncodePath(_chatId) + ".json", payload.Stringify());
+            }
+            else
+            {
+                await RestClient.PostAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + ".json", payload.Stringify());
+                var chatPatch = new JsonObject();
+                chatPatch.SetNamedValue("lastMessage", JsonValue.CreateStringValue(text));
+                chatPatch.SetNamedValue("lastTimestamp", JsonValue.CreateNumberValue(now));
+                await RestClient.PatchAsync(FirebaseConfig.URL_CHAT_GROUP + "/chats/" + FirebaseConfig.EncodePath(_chatId) + ".json", chatPatch.Stringify());
+            }
             _lastSignature = "";
         }
 

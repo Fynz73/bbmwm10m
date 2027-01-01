@@ -19,6 +19,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button Background="Transparent" Padding="6,4" Click="BackBtn_Click">
                 <Viewbox Width="20" Height="20">
@@ -43,7 +44,28 @@
                 </StackPanel>
             </Button>
 
-            <Button Grid.Column="2" Content="PING!" Background="#B91C1C" Foreground="White" FontWeight="Bold" Click="PingBtn_Click" Padding="10,6" />
+            <!-- SVG Call (Voice / Video Call) -->
+            <Button Grid.Column="2" x:Name="CallMenuBtn" Background="Transparent" BorderThickness="0" Padding="8,4" Click="CallMenuBtn_Click">
+                <Viewbox Width="20" Height="20">
+                    <Path Data="M6.62,10.79 C8.06,13.62 10.38,15.94 13.21,17.38 L15.41,15.18 C15.69,14.9 16.08,14.82 16.43,14.93 C17.55,15.3 18.75,15.5 20,15.5 A1,1 0 0,1 21,16.5 L21,20 A1,1 0 0,1 20,21 C10.61,21 3,13.39 3,4 A1,1 0 0,1 4,3 L7.5,3 A1,1 0 0,1 8.5,4 C8.5,5.25 8.7,6.45 9.07,7.57 C9.18,7.92 9.1,8.31 8.82,8.59 L6.62,10.79 Z" Fill="White" />
+                </Viewbox>
+            </Button>
+
+            <!-- SVG Titik Tiga Menu (⋮) -->
+            <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="6,4">
+                <Viewbox Width="20" Height="20">
+                    <Path Data="M12,8 A2,2 0 1,1 12,4 A2,2 0 1,1 12,8 Z M12,14 A2,2 0 1,1 12,10 A2,2 0 1,1 12,14 Z M12,20 A2,2 0 1,1 12,16 A2,2 0 1,1 12,20 Z" Fill="White" />
+                </Viewbox>
+                <Button.Flyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem Text="Cari pesan" Click="MenuSearch_Click" />
+                        <MenuFlyoutItem Text="PING!!!" Click="PingBtn_Click" />
+                        <MenuFlyoutItem Text="Mute" Click="MenuMute_Click" />
+                        <MenuFlyoutItem Text="Pesan Berbintang" Click="MenuStarred_Click" />
+                        <MenuFlyoutItem Text="Chat Background" Click="MenuBackground_Click" />
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
         </Grid>
 
         <!-- Messages -->
@@ -76,7 +98,7 @@
                                 <Image Source="{Binding ImageSource}" Stretch="Uniform" MinWidth="110" MaxHeight="280" />
                             </Border>
                             <Border Visibility="{Binding ShowInlineVideo}" CornerRadius="8" Background="#000000" Margin="0,4,0,4">
-                                <MediaElement Source="{Binding VideoSourceUri}" AutoPlay="True" AreTransportControlsEnabled="True" Stretch="Uniform" MaxHeight="240" />
+                                <MediaElement Source="{Binding VideoSourceUri}" AutoPlay="True" AreTransportControlsEnabled="True" Stretch="Uniform" MaxHeight="240" MediaFailed="ChatVideo_MediaFailed" />
                             </Border>
                             <Button Content="▶ Putar Video" Visibility="{Binding ShowVideoButton}" Background="#0369A1" Foreground="White" Margin="0,4,0,4" Click="OpenVideoBtn_Click" Tag="{Binding VideoUrl}" />
                             <TextBlock Text="{Binding Text}" Visibility="{Binding HasText}" FontSize="14" Foreground="White" TextWrapping="Wrap" Margin="0,2,0,2" />
@@ -129,8 +151,13 @@
             <Button Grid.Column="1" Content="✕" Background="Transparent" Foreground="#CBD5E1" Padding="8,2" Click="CancelReply_Click" />
         </Grid>
 
+        <!-- Read-only bar for non-admin Channel viewers -->
+        <Border x:Name="ChannelReadOnlyBar" Grid.Row="3" Visibility="Collapsed" Background="#151E24" Padding="12,12">
+            <TextBlock Text="Hanya admin channel yang dapat memposting." Foreground="#94A3B8" FontSize="12.5" TextAlignment="Center" />
+        </Border>
+
         <!-- Input Bar with pure vector SVG icons -->
-        <Grid Grid.Row="3" Background="#151E24" Padding="8,7">
+        <Grid x:Name="InputBar" Grid.Row="3" Background="#151E24" Padding="8,7">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />

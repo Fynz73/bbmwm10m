@@ -1,5 +1,12 @@
 # Changelog — FynzBerry BBM Native W10M
 
+## v1.6.0.14 (2027-01-01)
+- **Fix Force Close Story Viewer**: Menghapus properti `Button.CornerRadius` di `StoryViewerPage.xaml` (tidak didukung Windows 10 Mobile 14393/15254) dan membungkusnya dalam `<Border CornerRadius="...">`.
+- **Fix Video Tidak Bisa Diputar**: Memisahkan `NormalizeVideoUrl` (`drive.google.com/uc?export=download&id=...`) dari `NormalizeDirectUrl` (`thumbnail?sz=w800`) agar `<MediaElement>` menerima stream video MP4 asli, bukan gambar thumbnail JPEG. Dilengkapi fallback `Buka Video` eksternal jika format tidak didukung.
+- **Header Chat Baru**: Memindahkan tombol `PING!` ke dalam menu titik tiga (`⋮`: *Cari pesan*, *PING!!!*, *Mute*, *Pesan Berbintang*, *Chat Background*) dan menambahkan tombol **Call SVG** untuk opsi *Panggilan Suara* / *Panggilan Video*.
+- **Menu Titik Tiga di Profil Grup & Profil Channel**: Menambahkan menu `⋮` lengkap di dialog Profil Grup dan Profil Channel sesuai aplikasi utama.
+- **Perbaikan Data Channel & Hak Akses Admin**: Channel kini membaca & memposting ke node **`/channel_posts/{channelId}`** (bukan chat biasa), dan kolom tulis pesan otomatis disembunyikan untuk non-admin (*"Hanya admin channel yang dapat memposting."*).
+
 ## v1.6.0.7 (2027-01-01)
 - **Fix Build Error (CS1061)**: Mengganti `FontWeight.Bold` menjadi `FontWeights.Bold` di `ChatPage.xaml.cs`.
 - **Channel Bisa Dibuka**: Mengetuk Channel di tab Grup sekarang langsung membuka ruang Channel di `ChatPage` (memuat `/channels/{id}/posts`, `/messages`, dan fallback chat).

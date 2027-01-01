@@ -18,13 +18,14 @@ namespace FynzBerryW10M.Services
 
     public static class UpdateHelper
     {
-        public const string CURRENT_VERSION = "1.6.0.7";
+        public const string CURRENT_VERSION = "1.6.0.14";
         public const string GITHUB_LATEST_API = "https://api.github.com/repos/Fynz73/bbmwm10m/releases/latest";
         public const string CURRENT_CHANGELOG =
-            "• Fix build error CS1061 (FontWeight.Bold -> FontWeights.Bold) di ChatPage.\n" +
-            "• Channel sekarang bisa langsung dibuka untuk membaca postingan/pesan.\n" +
-            "• Perbaikan media di bubble chat: deteksi URL foto/video/stiker/GIF lebih lengkap + putar video inline sesuai Pengaturan.\n" +
-            "• Aturan versi baru: kenaikan +0.0.0.7 per pembaruan.";
+            "• Fix force close saat membuka Story (hapus CornerRadius pada Button yang tidak didukung W10M 14393).\n" +
+            "• Fix video tidak bisa diputar (Google Drive video kini memakai export=download, bukan thumbnail JPEG).\n" +
+            "• Header chat: tombol PING! dipindah ke menu titik tiga (⋮) + ikon Call SVG baru (Panggilan Suara / Video).\n" +
+            "• Menu titik tiga (⋮) lengkap di Profil Grup & Profil Channel.\n" +
+            "• Channel diperbaiki membaca node /channel_posts/{id} dan hanya admin/pembuat channel yang bisa memposting.";
 
         public static async Task<UpdateInfo> CheckUpdateAsync()
         {

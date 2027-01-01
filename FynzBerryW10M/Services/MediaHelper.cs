@@ -143,8 +143,8 @@ namespace FynzBerryW10M.Services
             text = AnyTagRegex.Replace(text, "");
 
             pm.ImageUrl = NormalizeDirectUrl(pm.ImageUrl);
-            pm.VideoUrl = NormalizeDirectUrl(pm.VideoUrl);
-            pm.AudioUrl = NormalizeDirectUrl(pm.AudioUrl);
+            pm.VideoUrl = NormalizeVideoUrl(pm.VideoUrl);
+            pm.AudioUrl = NormalizeVideoUrl(pm.AudioUrl);
             pm.CleanText = Regex.Replace(text, @"[ \t]{2,}", " ").Trim();
             return pm;
         }
@@ -171,6 +171,20 @@ namespace FynzBerryW10M.Services
                 // thumbnail?sz=w800 bekerja jauh lebih stabil di Windows 10 Mobile tanpa redirect HTML
                 if (!string.IsNullOrEmpty(id))
                     return "https://drive.google.com/thumbnail?id=" + id + "&sz=w800";
+            }
+            return url;
+        }
+
+        public static string NormalizeVideoUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return "";
+            url = url.Trim();
+            if (url.Contains("drive.google.com") || url.Contains("docs.google.com"))
+            {
+                string id = ExtractDriveId(url);
+                // Gunakan export=download agar MediaElement menerima stream video MP4 asli, bukan thumbnail JPEG
+                if (!string.IsNullOrEmpty(id))
+                    return "https://drive.google.com/uc?export=download&id=" + id;
             }
             return url;
         }
