@@ -26,8 +26,6 @@ jobs:
           $sdkRoot = "C:\Program Files (x86)\Windows Kits\10\Platforms\UAP"
           $picked = ""
           if (Test-Path $sdkRoot) {
-            $all = Get-ChildItem $sdkRoot -Directory | Select-Object -ExpandProperty Name
-            Write-Host "Semua SDK UAP terpasang: $($all -join ', ')"
             $compat = Get-ChildItem $sdkRoot -Directory | Where-Object {
               $_.Name -match '^10\.0\.(\d+)\.0$' -and [int]$Matches[1] -le 22621
             } | Sort-Object { [int]($_.Name.Split('.')[2]) } -Descending | Select-Object -ExpandProperty Name

@@ -20,10 +20,7 @@ namespace FynzBerryW10M.Services
                 if (!resp.IsSuccessStatusCode) return null;
                 return await resp.Content.ReadAsStringAsync();
             }
-            catch
-            {
-                return null;
-            }
+            catch { return null; }
         }
 
         public static async Task<string> PostAsync(string url, string jsonBody)
@@ -35,10 +32,7 @@ namespace FynzBerryW10M.Services
                 if (!resp.IsSuccessStatusCode) return null;
                 return await resp.Content.ReadAsStringAsync();
             }
-            catch
-            {
-                return null;
-            }
+            catch { return null; }
         }
 
         public static async Task<bool> PutAsync(string url, string jsonBody)
@@ -49,10 +43,7 @@ namespace FynzBerryW10M.Services
                 var resp = await Client.PutAsync(url, content);
                 return resp.IsSuccessStatusCode;
             }
-            catch
-            {
-                return false;
-            }
+            catch { return false; }
         }
 
         public static async Task<bool> PatchAsync(string url, string jsonBody)
@@ -66,10 +57,7 @@ namespace FynzBerryW10M.Services
                 var resp = await Client.SendAsync(req);
                 return resp.IsSuccessStatusCode;
             }
-            catch
-            {
-                return false;
-            }
+            catch { return false; }
         }
     }
 }

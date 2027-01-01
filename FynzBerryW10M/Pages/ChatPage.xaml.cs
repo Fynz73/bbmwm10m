@@ -76,7 +76,8 @@ namespace FynzBerryW10M.Pages
                         var o = kv.Value.GetObject();
                         string senderPin = GetStr(o, "senderPin", GetStr(o, "fromPin", ""));
                         string senderName = GetStr(o, "senderName", GetStr(o, "fromName", senderPin));
-                        string text = GetStr(o, "text", GetStr(o, "message", ""));
+                        string rawText = GetStr(o, "text", GetStr(o, "message", ""));
+                        var pm = MediaHelper.Parse(o, rawText);
                         long ts = GetLong(o, "timestamp", 0);
 
                         parsed.Add(new MessageItem
@@ -84,7 +85,9 @@ namespace FynzBerryW10M.Pages
                             Id = kv.Key,
                             SenderPin = senderPin,
                             SenderName = senderName,
-                            Text = text,
+                            Text = pm.CleanText,
+                            ImageUrl = pm.ImageUrl,
+                            ImageSource = MediaHelper.ToImageSource(pm.ImageUrl),
                             Timestamp = ts,
                             IsMine = senderPin.Equals(myPin, StringComparison.OrdinalIgnoreCase)
                         });
@@ -104,15 +107,8 @@ namespace FynzBerryW10M.Pages
             finally { _isLoading = false; }
         }
 
-        private async void SendBtn_Click(object sender, RoutedEventArgs e)
-        {
-            await SendTextAsync(MessageBox.Text);
-        }
-
-        private async void PingBtn_Click(object sender, RoutedEventArgs e)
-        {
-            await SendTextAsync("PING!!!");
-        }
+        private async void SendBtn_Click(object sender, RoutedEventArgs e) => await SendTextAsync(MessageBox.Text);
+        private async void PingBtn_Click(object sender, RoutedEventArgs e) => await SendTextAsync("PING!!!");
 
         private async void MessageBox_KeyDown(object sender, KeyRoutedEventArgs e)
         {
@@ -131,7 +127,6 @@ namespace FynzBerryW10M.Pages
             MessageBox.Text = "";
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-            // Tampil instan (optimistic append) tanpa delay menunggu jaringan
             _messages.Add(new MessageItem
             {
                 Id = "local_" + now,

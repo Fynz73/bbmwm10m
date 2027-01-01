@@ -37,6 +37,8 @@
     <Compile Include="Services\FirebaseConfig.cs" />
     <Compile Include="Services\RestClient.cs" />
     <Compile Include="Services\SessionStore.cs" />
+    <Compile Include="Services\MediaHelper.cs" />
+    <Compile Include="Services\ProfileCache.cs" />
     <Compile Include="Pages\LoginPage.xaml.cs">
       <DependentUpon>LoginPage.xaml</DependentUpon>
     </Compile>

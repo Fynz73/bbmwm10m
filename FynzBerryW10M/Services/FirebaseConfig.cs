@@ -16,8 +16,6 @@ namespace FynzBerryW10M.Services
         public const string URL_DATA_FILE    = "https://fynzberry-data-file-default-rtdb.asia-southeast1.firebasedatabase.app";
         public const string URL_CHAT_BOT     = "https://fynz-chat-bot-default-rtdb.asia-southeast1.firebasedatabase.app";
 
-        public const string DEV_PIN = "FYNZDEVV";
-
         public static bool IsDirectChat(string chatId)
         {
             return !string.IsNullOrEmpty(chatId) && chatId.Trim().ToLowerInvariant().StartsWith("dm_");

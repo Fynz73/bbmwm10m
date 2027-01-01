@@ -11,7 +11,6 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Chat Header -->
         <Grid Grid.Row="0" Background="#0089C9" Padding="12,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -26,7 +25,6 @@
             <Button Grid.Column="2" Content="PING!" Background="#B91C1C" Foreground="White" FontWeight="Bold" Click="PingBtn_Click" Padding="10,6" />
         </Grid>
 
-        <!-- Messages -->
         <ListView x:Name="MessagesList" Grid.Row="1" SelectionMode="None" Padding="10,8">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
@@ -43,7 +41,8 @@
                             MaxWidth="290">
                         <StackPanel>
                             <TextBlock Text="{Binding SenderName}" FontSize="11" Foreground="#BAE6FD" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding Text}" FontSize="14" Foreground="White" TextWrapping="Wrap" Margin="0,2,0,2" />
+                            <Image Source="{Binding ImageSource}" Visibility="{Binding HasImage}" Stretch="Uniform" MaxHeight="220" Margin="0,4,0,4" />
+                            <TextBlock Text="{Binding Text}" Visibility="{Binding HasText}" FontSize="14" Foreground="White" TextWrapping="Wrap" Margin="0,2,0,2" />
                             <TextBlock Text="{Binding TimeText}" FontSize="10" Foreground="#CBD5E1" HorizontalAlignment="Right" />
                         </StackPanel>
                     </Border>
@@ -51,15 +50,12 @@
             </ListView.ItemTemplate>
         </ListView>
 
-        <!-- Input Bar -->
         <Grid Grid.Row="2" Background="#151E24" Padding="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBox x:Name="MessageBox"
-                     PlaceholderText="Tulis pesan..."
-                     KeyDown="MessageBox_KeyDown" />
+            <TextBox x:Name="MessageBox" PlaceholderText="Tulis pesan..." KeyDown="MessageBox_KeyDown" />
             <Button Grid.Column="1" Content="Kirim" Background="#0089C9" Foreground="White" Margin="8,0,0,0" Click="SendBtn_Click" Padding="14,6" />
         </Grid>
     </Grid>
