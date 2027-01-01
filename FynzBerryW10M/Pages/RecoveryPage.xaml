@@ -1,0 +1,53 @@
+<Page
+    x:Class="FynzBerryW10M.Pages.RecoveryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="#0E1418">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Background="#1D4ED8" Padding="10,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Content="←" Background="Transparent" Foreground="White" FontSize="19" Click="BackBtn_Click" Padding="6,0" />
+            <TextBlock Grid.Column="1" Text="Verifikasi Keamanan Akun" FontSize="18" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" Margin="8,0,0,0" />
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="16,16,16,28">
+                <TextBlock Text="PIN Akun yang Ingin Dipulihkan" Foreground="White" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6" />
+                <TextBox x:Name="PinBox" PlaceholderText="Contoh: AB12CD34" Margin="0,0,0,14" />
+
+                <TextBlock Text="Jenis Kendala" Foreground="White" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,8" />
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="IssueForgotBtn" Grid.Column="0" Content="Lupa Sandi" Background="#1D4ED8" Foreground="White" FontSize="11.5" HorizontalAlignment="Stretch" Margin="0,0,4,0" Click="IssueBtn_Click" Tag="Lupa Sandi" />
+                    <Button x:Name="IssueLockedBtn" Grid.Column="1" Content="Perangkat Terkunci" Background="#1E293B" Foreground="#CBD5E1" FontSize="10.5" HorizontalAlignment="Stretch" Margin="2,0,2,0" Click="IssueBtn_Click" Tag="Perangkat Terkunci" />
+                    <Button x:Name="IssueBothBtn" Grid.Column="2" Content="Keduanya" Background="#1E293B" Foreground="#CBD5E1" FontSize="11.5" HorizontalAlignment="Stretch" Margin="4,0,0,0" Click="IssueBtn_Click" Tag="Keduanya" />
+                </Grid>
+
+                <TextBlock Text="Nama Kontak yang Ada di Akun Anda" Foreground="White" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6" />
+                <TextBox x:Name="ContactsNameBox" PlaceholderText="Pisahkan dengan koma" AcceptsReturn="True" Height="64" Margin="0,0,0,14" />
+
+                <TextBlock Text="PIN Teman / Kontak yang Anda Hafal" Foreground="White" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6" />
+                <TextBox x:Name="ContactsPinBox" PlaceholderText="Contoh: FC9YDPTT, F50PH14N" Margin="0,0,0,14" />
+
+                <TextBlock Text="Catatan Tambahan (Opsional)" Foreground="White" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6" />
+                <TextBox x:Name="NotesBox" PlaceholderText="Jelaskan singkat kendala login atau alasan ganti perangkat" AcceptsReturn="True" Height="68" Margin="0,0,0,18" />
+
+                <Button x:Name="SubmitBtn" Content="Kirim Permintaan" Background="#1D4ED8" Foreground="White" FontWeight="Bold" HorizontalAlignment="Stretch" Padding="0,12" Click="SubmitBtn_Click" />
+                <TextBlock x:Name="StatusText" Text="" Foreground="#38BDF8" FontSize="12.5" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

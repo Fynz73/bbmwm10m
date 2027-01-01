@@ -24,6 +24,7 @@ namespace FynzBerryW10M.Pages
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
+            PopulateStation();
             UpdateMyProfileUi();
             await RefreshAllAsync();
         }
@@ -586,6 +587,69 @@ namespace FynzBerryW10M.Pages
         {
             SessionStore.Clear();
             Frame.Navigate(typeof(LoginPage));
+        }
+
+
+        private void PopulateStation()
+        {
+            var tiles = new List<StationTile>
+            {
+                new StationTile { Label = "Video DL", IconGlyph = "⬇", CircleColor = new SolidColorBrush(Color.FromArgb(255, 14, 165, 233)), ActionKey = "videodl" },
+                new StationTile { Label = "BBMWorld", IconGlyph = "🌐", CircleColor = new SolidColorBrush(Color.FromArgb(255, 2, 132, 199)), ActionKey = "world" },
+                new StationTile { Label = "FynzTube", IconGlyph = "▶", CircleColor = new SolidColorBrush(Color.FromArgb(255, 220, 38, 38)), ActionKey = "tube" },
+                new StationTile { Label = "Chatroom", IconGlyph = "💬", CircleColor = new SolidColorBrush(Color.FromArgb(255, 3, 105, 161)), ActionKey = "chatroom" },
+                new StationTile { Label = "Hiburan", IconGlyph = "🎮", CircleColor = new SolidColorBrush(Color.FromArgb(255, 124, 58, 237)), ActionKey = "hiburan" },
+                new StationTile { Label = "Reel", IconGlyph = "🎬", CircleColor = new SolidColorBrush(Color.FromArgb(255, 219, 39, 119)), ActionKey = "reel" },
+                new StationTile { Label = "BBMSite", IconGlyph = "📍", CircleColor = new SolidColorBrush(Color.FromArgb(255, 5, 150, 105)), ActionKey = "site" },
+                new StationTile { Label = "BBMoment", IconGlyph = "✨", CircleColor = new SolidColorBrush(Color.FromArgb(255, 13, 148, 136)), ActionKey = "moment" },
+                new StationTile { Label = "BBMnow", IconGlyph = "🔄", CircleColor = new SolidColorBrush(Color.FromArgb(255, 234, 88, 12)), ActionKey = "now" },
+                new StationTile { Label = "BBMNews", IconGlyph = "📰", CircleColor = new SolidColorBrush(Color.FromArgb(255, 15, 118, 110)), ActionKey = "news" },
+                new StationTile { Label = "Live", IconGlyph = "🎤", CircleColor = new SolidColorBrush(Color.FromArgb(255, 225, 29, 72)), ActionKey = "live" },
+                new StationTile { Label = "HD Foto", IconGlyph = "🖼", CircleColor = new SolidColorBrush(Color.FromArgb(255, 147, 51, 234)), ActionKey = "hd" },
+                new StationTile { Label = "Keamanan Akun", IconGlyph = "🔒", CircleColor = new SolidColorBrush(Color.FromArgb(255, 2, 132, 199)), ActionKey = "security" },
+                new StationTile { Label = "BBM Shop", IconGlyph = "🛍", CircleColor = new SolidColorBrush(Color.FromArgb(255, 3, 105, 161)), ActionKey = "shop" },
+                new StationTile { Label = "Jadwal Sholat", IconGlyph = "🕌", CircleColor = new SolidColorBrush(Color.FromArgb(255, 5, 150, 105)), ActionKey = "sholat" },
+                new StationTile { Label = "Kurs Mata Uang", IconGlyph = "💱", CircleColor = new SolidColorBrush(Color.FromArgb(255, 217, 119, 6)), ActionKey = "kurs" },
+                new StationTile { Label = "My Diary", IconGlyph = "📓", CircleColor = new SolidColorBrush(Color.FromArgb(255, 99, 102, 241)), ActionKey = "diary" },
+                new StationTile { Label = "Score Bola", IconGlyph = "⚽", CircleColor = new SolidColorBrush(Color.FromArgb(255, 22, 163, 74)), ActionKey = "bola" },
+                new StationTile { Label = "Custom Sticker", IconGlyph = "😊", CircleColor = new SolidColorBrush(Color.FromArgb(255, 219, 39, 119)), ActionKey = "sticker" },
+                new StationTile { Label = "Radio Digital", IconGlyph = "📻", CircleColor = new SolidColorBrush(Color.FromArgb(255, 14, 165, 233)), ActionKey = "radio" },
+                new StationTile { Label = "Kompas", IconGlyph = "🧭", CircleColor = new SolidColorBrush(Color.FromArgb(255, 3, 105, 161)), ActionKey = "kompas" }
+            };
+            StationGrid.ItemsSource = tiles;
+        }
+
+        private void StationGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var panel = StationGrid.ItemsPanelRoot as ItemsWrapGrid;
+            if (panel != null && e.NewSize.Width > 160)
+            {
+                panel.ItemWidth = Math.Floor((e.NewSize.Width - 8) / 4.0);
+                panel.ItemHeight = 92;
+            }
+        }
+
+        private async void StationGrid_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            var tile = e.ClickedItem as StationTile;
+            if (tile == null) return;
+            if (tile.ActionKey == "security")
+            {
+                Frame.Navigate(typeof(RecoveryPage), SessionStore.Pin);
+                return;
+            }
+            if (tile.ActionKey == "world" || tile.ActionKey == "now" || tile.ActionKey == "site")
+            {
+                await Launcher.LaunchUriAsync(new Uri("https://bbm.zauksk.my.id"));
+                return;
+            }
+            var dlg = new ContentDialog
+            {
+                Title = tile.Label,
+                Content = new TextBlock { Text = "Fitur " + tile.Label + " sedang disiapkan di klien Windows 10 Mobile.", TextWrapping = TextWrapping.Wrap },
+                SecondaryButtonText = "Tutup"
+            };
+            await dlg.ShowAsync();
         }
 
         private static string GetStr(JsonObject o, string key, string def)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Media;
@@ -43,6 +44,22 @@ namespace FynzBerryW10M.Models
         public Visibility IsVideo => !string.IsNullOrEmpty(VideoUrl) ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    public class PollOptionView
+    {
+        public string MessageId { get; set; }
+        public int OptionIndex { get; set; }
+        public string Text { get; set; }
+        public int Votes { get; set; }
+        public int Percent { get; set; }
+        public bool IsVotedByMe { get; set; }
+        public string PercentLabel => Percent + "%";
+        public string VotesLabel => Votes + " suara";
+        public string CheckLabel => IsVotedByMe ? "✓ " : "○ ";
+        public Brush BarBackground => IsVotedByMe
+            ? new SolidColorBrush(Color.FromArgb(255, 14, 116, 144))
+            : new SolidColorBrush(Color.FromArgb(255, 30, 58, 95));
+    }
+
     public class MessageItem
     {
         public string Id { get; set; }
@@ -53,8 +70,13 @@ namespace FynzBerryW10M.Models
         public string VideoUrl { get; set; }
         public ImageSource ImageSource { get; set; }
         public Visibility HasImage => ImageSource != null ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility HasText => !string.IsNullOrWhiteSpace(Text) ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility HasText => (!IsPoll && !string.IsNullOrWhiteSpace(Text)) ? Visibility.Visible : Visibility.Collapsed;
         public Visibility HasVideo => !string.IsNullOrEmpty(VideoUrl) ? Visibility.Visible : Visibility.Collapsed;
+        public bool IsPoll { get; set; }
+        public Visibility PollVisibility => IsPoll ? Visibility.Visible : Visibility.Collapsed;
+        public string PollQuestion { get; set; }
+        public string PollFooter { get; set; }
+        public List<PollOptionView> PollOptions { get; set; } = new List<PollOptionView>();
         public long Timestamp { get; set; }
         public bool IsMine { get; set; }
         public bool IsPing => !string.IsNullOrEmpty(Text) && Text.Trim().ToUpperInvariant().StartsWith("PING");
@@ -64,6 +86,7 @@ namespace FynzBerryW10M.Models
         {
             get
             {
+                if (IsPoll) return new SolidColorBrush(Color.FromArgb(255, 15, 76, 129));
                 if (IsPing) return new SolidColorBrush(Color.FromArgb(255, 185, 28, 28));
                 if (IsMine) return new SolidColorBrush(Color.FromArgb(255, 0, 137, 201));
                 return new SolidColorBrush(Color.FromArgb(255, 28, 37, 46));
@@ -134,5 +157,13 @@ namespace FynzBerryW10M.Models
                 catch { return ""; }
             }
         }
+    }
+
+    public class StationTile
+    {
+        public string Label { get; set; }
+        public string IconGlyph { get; set; }
+        public Brush CircleColor { get; set; }
+        public string ActionKey { get; set; }
     }
 }

@@ -247,8 +247,8 @@
                 </ListView>
             </PivotItem>
 
-            <!-- 5. STATION (MY PROFIL LENGKAP) -->
-            <PivotItem Header="Station" Margin="0">
+            <!-- 5. PROFIL (MY PROFIL) -->
+            <PivotItem Header="Profil" Margin="0">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="12,12,12,24">
                         <Border Background="#151E24" CornerRadius="14" Padding="16" Margin="0,0,0,12">
@@ -317,6 +317,34 @@
                         <TextBlock x:Name="ProfileStatusText" Text="" Foreground="#94A3B8" FontSize="12" Margin="0,10,0,0" TextAlignment="Center" />
                     </StackPanel>
                 </ScrollViewer>
+            </PivotItem>
+
+            <!-- 6. FYNZBERRY STATION (4-COLUMN GRID MATCHING MAIN APP) -->
+            <PivotItem Header="Station" Margin="0">
+                <Grid Padding="10,8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="Fynzberry Station" FontSize="18" FontWeight="Bold" Foreground="White" Margin="4,0,0,12" />
+                    <GridView Grid.Row="1" x:Name="StationGrid" IsItemClickEnabled="True" ItemClick="StationGrid_ItemClick" SizeChanged="StationGrid_SizeChanged">
+                        <GridView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="4" />
+                            </ItemsPanelTemplate>
+                        </GridView.ItemsPanel>
+                        <GridView.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel HorizontalAlignment="Center" Padding="4,8">
+                                    <Border Width="52" Height="52" CornerRadius="26" Background="{Binding CircleColor}" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding IconGlyph}" FontSize="22" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock Text="{Binding Label}" FontSize="11" Foreground="#F1F5F9" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="2" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </GridView.ItemTemplate>
+                    </GridView>
+                </Grid>
             </PivotItem>
         </Pivot>
     </Grid>

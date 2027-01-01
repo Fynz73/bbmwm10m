@@ -9,9 +9,11 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Background="#0089C9" Padding="12,10">
+        <!-- Header -->
+        <Grid Grid.Row="0" Background="#0089C9" Padding="10,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -25,6 +27,7 @@
             <Button Grid.Column="2" Content="PING!" Background="#B91C1C" Foreground="White" FontWeight="Bold" Click="PingBtn_Click" Padding="10,6" />
         </Grid>
 
+        <!-- Messages -->
         <ListView x:Name="MessagesList" Grid.Row="1" SelectionMode="None" Padding="10,8">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
@@ -38,26 +41,132 @@
                             Background="{Binding BubbleBackground}"
                             CornerRadius="12"
                             Padding="12,8"
-                            MaxWidth="290">
+                            MaxWidth="300">
                         <StackPanel>
                             <TextBlock Text="{Binding SenderName}" FontSize="11" Foreground="#BAE6FD" FontWeight="SemiBold" />
                             <Image Source="{Binding ImageSource}" Visibility="{Binding HasImage}" Stretch="Uniform" MaxHeight="220" Margin="0,4,0,4" />
                             <Button Content="▶ Putar Video" Visibility="{Binding HasVideo}" Background="#0369A1" Foreground="White" Margin="0,4,0,4" Click="OpenVideoBtn_Click" Tag="{Binding VideoUrl}" />
                             <TextBlock Text="{Binding Text}" Visibility="{Binding HasText}" FontSize="14" Foreground="White" TextWrapping="Wrap" Margin="0,2,0,2" />
-                            <TextBlock Text="{Binding TimeText}" FontSize="10" Foreground="#CBD5E1" HorizontalAlignment="Right" />
+
+                            <!-- Interactive Poll Bubble -->
+                            <StackPanel Visibility="{Binding PollVisibility}" Margin="0,4,0,2">
+                                <TextBlock Text="{Binding PollQuestion}" FontSize="14.5" FontWeight="Bold" Foreground="White" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                <ItemsControl ItemsSource="{Binding PollOptions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,0,6">
+                                                <Button Background="{Binding BarBackground}" Foreground="White" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,7" Click="PollVoteBtn_Click" Tag="{Binding}">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding CheckLabel}" FontWeight="Bold" Foreground="#38BDF8" />
+                                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="1" Text="{Binding PercentLabel}" FontWeight="Bold" Foreground="#BAE6FD" Margin="8,0,0,0" />
+                                                    </Grid>
+                                                </Button>
+                                                <TextBlock Text="{Binding VotesLabel}" FontSize="10.5" Foreground="#CBD5E1" Margin="4,2,0,0" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding PollFooter}" FontSize="11" Foreground="#BAE6FD" Margin="0,2,0,0" />
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding TimeText}" FontSize="10" Foreground="#CBD5E1" HorizontalAlignment="Right" Margin="0,2,0,0" />
                         </StackPanel>
                     </Border>
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
 
-        <Grid Grid.Row="2" Background="#151E24" Padding="8">
+        <!-- Input Bar (Enter a message + Emoji + Attach + Smart Send/VN switch) -->
+        <Grid Grid.Row="2" Background="#151E24" Padding="8,7">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBox x:Name="MessageBox" PlaceholderText="Tulis pesan..." KeyDown="MessageBox_KeyDown" />
-            <Button Grid.Column="1" Content="Kirim" Background="#0089C9" Foreground="White" Margin="8,0,0,0" Click="SendBtn_Click" Padding="14,6" />
+            <TextBox x:Name="MessageBox" PlaceholderText="Enter a message" TextChanged="MessageBox_TextChanged" KeyDown="MessageBox_KeyDown" />
+            <Button Grid.Column="1" Content="😊" Background="Transparent" Foreground="#CBD5E1" FontSize="18" Padding="8,4" Click="ToggleEmojiBtn_Click" />
+            <Button Grid.Column="2" Content="📎" Background="Transparent" Foreground="#CBD5E1" FontSize="18" Padding="8,4" Click="ToggleAttachBtn_Click" />
+            <Button x:Name="SendOrVnBtn" Grid.Column="3" Content="🎤" Background="#0089C9" Foreground="White" FontSize="16" FontWeight="Bold" Padding="12,5" Margin="4,0,0,0" Click="SendOrVnBtn_Click" />
+        </Grid>
+
+        <!-- Expandable Drawer: Emoji / Attachment Sheet (matching screenshot 67625.jpg) -->
+        <Grid Grid.Row="3" x:Name="BottomDrawer" Visibility="Collapsed" Background="#111827" Padding="10,12">
+            <!-- EMOJI PANEL -->
+            <StackPanel x:Name="EmojiPanel" Visibility="Collapsed">
+                <TextBlock Text="EMOJI CEPAT" FontSize="11" Foreground="#94A3B8" FontWeight="Bold" Margin="2,0,0,8" />
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Row="0" Grid.Column="0" Content="😀" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                    <Button Grid.Row="0" Grid.Column="1" Content="😂" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                    <Button Grid.Row="0" Grid.Column="2" Content="😍" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                    <Button Grid.Row="0" Grid.Column="3" Content="😮" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                    <Button Grid.Row="0" Grid.Column="4" Content="😭" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                    <Button Grid.Row="0" Grid.Column="5" Content="👍" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                    <Button Grid.Row="1" Grid.Column="0" Content="🔥" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                    <Button Grid.Row="1" Grid.Column="1" Content="❤️" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                    <Button Grid.Row="1" Grid.Column="2" Content="🙏" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                    <Button Grid.Row="1" Grid.Column="3" Content="🎉" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                    <Button Grid.Row="1" Grid.Column="4" Content="😎" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                    <Button Grid.Row="1" Grid.Column="5" Content="✨" FontSize="22" Background="Transparent" Click="EmojiPick_Click" />
+                </Grid>
+            </StackPanel>
+
+            <!-- ATTACHMENT PANEL (Galeri, Kamera, Dokumen, Lokasi, Kontak, Timer Pesan, Acara, Polling) -->
+            <Grid x:Name="AttachPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Row="0" Grid.Column="0" HorizontalAlignment="Center" Margin="0,4">
+                    <Button Content="🖼" Background="#7C3AED" Foreground="White" Width="48" Height="48" FontSize="20" Click="AttachInfo_Click" Tag="Galeri" />
+                    <TextBlock Text="Galeri" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center" Margin="0,4">
+                    <Button Content="📷" Background="#DC2626" Foreground="White" Width="48" Height="48" FontSize="20" Click="AttachInfo_Click" Tag="Kamera" />
+                    <TextBlock Text="Kamera" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="2" HorizontalAlignment="Center" Margin="0,4">
+                    <Button Content="📎" Background="#4F46E5" Foreground="White" Width="48" Height="48" FontSize="20" Click="AttachInfo_Click" Tag="Dokumen" />
+                    <TextBlock Text="Dokumen" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="3" HorizontalAlignment="Center" Margin="0,4">
+                    <Button Content="📍" Background="#059669" Foreground="White" Width="48" Height="48" FontSize="20" Click="AttachInfo_Click" Tag="Lokasi" />
+                    <TextBlock Text="Lokasi" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="0" HorizontalAlignment="Center" Margin="0,8,0,4">
+                    <Button Content="👤" Background="#D97706" Foreground="White" Width="48" Height="48" FontSize="20" Click="AttachInfo_Click" Tag="Kontak" />
+                    <TextBlock Text="Kontak" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1" HorizontalAlignment="Center" Margin="0,8,0,4">
+                    <Button Content="⏱" Background="#475569" Foreground="White" Width="48" Height="48" FontSize="20" Click="AttachInfo_Click" Tag="Timer Pesan" />
+                    <TextBlock Text="Timer Pesan" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="2" HorizontalAlignment="Center" Margin="0,8,0,4">
+                    <Button Content="📅" Background="#EA580C" Foreground="White" Width="48" Height="48" FontSize="20" Click="AttachInfo_Click" Tag="Acara" />
+                    <TextBlock Text="Acara" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="3" HorizontalAlignment="Center" Margin="0,8,0,4">
+                    <Button Content="✔" Background="#10B981" Foreground="White" Width="48" Height="48" FontSize="20" Click="CreatePollBtn_Click" />
+                    <TextBlock Text="Polling" FontSize="11" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                </StackPanel>
+            </Grid>
         </Grid>
     </Grid>
 </Page>

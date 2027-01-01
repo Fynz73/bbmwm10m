@@ -4,23 +4,83 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="#0E1418">
 
-    <Grid Padding="24">
-        <StackPanel VerticalAlignment="Center" MaxWidth="360">
-            <Image Source="ms-appx:///Assets/Square150x150Logo.png" Width="88" Height="88" HorizontalAlignment="Center" Margin="0,0,0,14" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="2" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-            <TextBlock Text="FynzBerry BBM" FontSize="26" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
-            <TextBlock Text="Native Windows 10 Mobile • v1.2" FontSize="13" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,28" />
+        <!-- Header -->
+        <Grid Grid.Row="0" Background="#111827" Padding="16,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Source="ms-appx:///Assets/Square44x44Logo.png" Width="28" Height="28" Margin="0,0,10,0" />
+            <TextBlock Grid.Column="1" x:Name="TitleText" Text="Masuk ke FynzBerry ID" FontSize="20" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
+        </Grid>
+        <Border Grid.Row="1" Background="#0089C9" />
 
-            <TextBlock Text="PIN FynzBerry" Foreground="#CBD5E1" FontSize="13" Margin="0,0,0,6" />
-            <TextBox x:Name="PinBox" PlaceholderText="Contoh: FYNZDEVV" MaxLength="16" Margin="0,0,0,14" />
+        <!-- Content -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="20,18,20,24">
+                <!-- Mode Switch -->
+                <Grid Margin="0,0,0,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="TabLoginBtn" Grid.Column="0" Content="Masuk" Background="#0089C9" Foreground="White" HorizontalAlignment="Stretch" Margin="0,0,4,0" Click="TabLoginBtn_Click" />
+                    <Button x:Name="TabRegisterBtn" Grid.Column="1" Content="Daftar Baru" Background="#1E293B" Foreground="#CBD5E1" HorizontalAlignment="Stretch" Margin="4,0,0,0" Click="TabRegisterBtn_Click" />
+                </Grid>
 
-            <TextBlock Text="Nama Tampilan (opsional bila sudah terdaftar)" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6" />
-            <TextBox x:Name="NameBox" PlaceholderText="Nama kamu" Margin="0,0,0,18" />
+                <!-- LOGIN FORM -->
+                <StackPanel x:Name="LoginPanel" Visibility="Visible">
+                    <TextBlock Text="Device PIN" Foreground="White" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6" />
+                    <TextBox x:Name="PinBox" PlaceholderText="Contoh: FYNZDEVV" MaxLength="16" Margin="0,0,0,14" />
 
-            <Button x:Name="LoginBtn" Content="Masuk" Background="#0089C9" Foreground="White" HorizontalAlignment="Stretch" Padding="0,12" FontSize="15" Click="LoginBtn_Click" />
+                    <TextBlock Text="Password" Foreground="White" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6" />
+                    <PasswordBox x:Name="PassBox" PlaceholderText="Masukkan password" Margin="0,0,0,10" />
 
-            <ProgressRing x:Name="LoadingRing" IsActive="False" Visibility="Collapsed" Margin="0,16,0,0" Foreground="#0089C9" />
-            <TextBlock x:Name="StatusText" Text="" Foreground="#F87171" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" />
-        </StackPanel>
+                    <Button Content="Lupa sandi / perangkat terkunci?" Background="Transparent" Foreground="#38BDF8" FontSize="12.5" HorizontalAlignment="Right" Padding="0,4" Click="ForgotBtn_Click" />
+                </StackPanel>
+
+                <!-- REGISTER FORM -->
+                <StackPanel x:Name="RegisterPanel" Visibility="Collapsed">
+                    <TextBlock Text="* Indicates required field." Foreground="#94A3B8" FontSize="11.5" HorizontalAlignment="Right" Margin="0,0,0,8" />
+
+                    <TextBlock Text="Name *" Foreground="White" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6" />
+                    <TextBox x:Name="RegNameBox" PlaceholderText="Nama tampilan kamu" Margin="0,0,0,12" />
+
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="Device PIN *" Foreground="White" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" />
+                        <Button Content="🔄 Acak PIN" Background="#1E293B" Foreground="#38BDF8" FontSize="11.5" Padding="10,3" HorizontalAlignment="Right" Click="RandomPinBtn_Click" />
+                    </Grid>
+                    <TextBox x:Name="RegPinBox" MaxLength="8" Margin="0,0,0,4" />
+                    <TextBlock Text="Tekan tombol putar untuk acak PIN lain, atau ketik 8 digit awalan F." Foreground="#94A3B8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                    <TextBlock Text="Password *" Foreground="White" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6" />
+                    <PasswordBox x:Name="RegPassBox" PlaceholderText="Password baru" Margin="0,0,0,12" />
+
+                    <TextBlock Text="Confirm Password *" Foreground="White" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6" />
+                    <PasswordBox x:Name="RegConfirmBox" PlaceholderText="Ulangi password" Margin="0,0,0,12" />
+
+                    <TextBox x:Name="RegRefBox" PlaceholderText="Kode Referral (opsional, 12 digit awalan F)" MaxLength="12" Margin="0,0,0,12" />
+
+                    <CheckBox x:Name="RegAgreeCheck" Content="Saya setuju untuk membuat akun FynzBerry ID" Foreground="White" FontSize="12.5" Margin="0,0,0,8" />
+                    <TextBlock Text="Note: Ini adalah aplikasi buatan tidak resmi, jangan pernah share data pribadi sensitif, gunakan dengan bijak." Foreground="#94A3B8" FontStyle="Italic" FontSize="11" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <ProgressRing x:Name="LoadingRing" IsActive="False" Visibility="Collapsed" Margin="0,16,0,0" Foreground="#0089C9" />
+                <TextBlock x:Name="StatusText" Text="" Foreground="#F87171" FontSize="12.5" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Bottom Action Bar (matching main app) -->
+        <Grid Grid.Row="3" Background="#111827" Padding="14,10">
+            <Button x:Name="SubmitBtn" Content="✓  Lanjutkan" Background="#0089C9" Foreground="White" FontWeight="Bold" FontSize="15" HorizontalAlignment="Stretch" Padding="0,11" Click="SubmitBtn_Click" />
+        </Grid>
     </Grid>
 </Page>
