@@ -1,5 +1,4 @@
 using System;
-using System.Security;
 using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
 
@@ -7,12 +6,22 @@ namespace FynzBerryW10M.Services
 {
     public static class NotificationHelper
     {
+        private static string EscapeXml(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return s.Replace("&", "&amp;")
+                    .Replace("<", "&lt;")
+                    .Replace(">", "&gt;")
+                    .Replace("\"", "&quot;")
+                    .Replace("'", "&apos;");
+        }
+
         public static void ShowToast(string title, string message)
         {
             try
             {
-                string t = SecurityElement.Escape(title ?? "FynzBerry BBM");
-                string m = SecurityElement.Escape(message ?? "");
+                string t = EscapeXml(title ?? "FynzBerry BBM");
+                string m = EscapeXml(message ?? "");
                 string xml =
                     "<toast>" +
                     "  <visual>" +
