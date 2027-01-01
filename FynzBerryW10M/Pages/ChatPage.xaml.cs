@@ -3,11 +3,15 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Data.Json;
 using Windows.System;
+using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Markup;
+using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
 using FynzBerryW10M.Models;
 using FynzBerryW10M.Services;
@@ -18,10 +22,17 @@ namespace FynzBerryW10M.Pages
     {
         private string _chatId = "";
         private string _title = "";
+        private string _peerPin = "";
+        private string _replyId = "";
+        private string _replySender = "";
+        private string _replyText = "";
         private readonly ObservableCollection<MessageItem> _messages = new ObservableCollection<MessageItem>();
         private DispatcherTimer _pollTimer;
         private bool _isLoading = false;
         private string _lastSignature = "";
+
+        private const string MicPath = "M12,3 A3,3 0 0,1 15,6 L15,12 A3,3 0 0,1 9,12 L9,6 A3,3 0 0,1 12,3 Z M6,12 A6,6 0 0,0 18,12 M12,18 L12,21";
+        private const string SendPath = "M3,20 L21,12 L3,4 L3,10 L15,12 L3,14 Z";
 
         public ChatPage()
         {
@@ -36,9 +47,13 @@ namespace FynzBerryW10M.Pages
             var parts = param.Split('|');
             _chatId = parts.Length > 0 ? parts[0] : "";
             _title = parts.Length > 1 ? parts[1] : _chatId;
+            _peerPin = parts.Length > 2 ? parts[2] : "";
 
             ChatTitleText.Text = _title;
-            ChatIdText.Text = FirebaseConfig.IsDirectChat(_chatId) ? "Obrolan Pribadi" : "Grup";
+            ChatAvatarInitial.Text = string.IsNullOrEmpty(_title) ? "C" : _title.Substring(0, 1).ToUpperInvariant();
+            ChatIdText.Text = FirebaseConfig.IsDirectChat(_chatId) ? "Ketuk untuk profil" : "Grup • Ketuk untuk info";
+
+            LoadHeaderAvatar();
 
             string cached = await LocalCache.ReadAsync("msg_" + _chatId);
             if (!string.IsNullOrWhiteSpace(cached))
@@ -53,6 +68,52 @@ namespace FynzBerryW10M.Pages
             _pollTimer.Start();
         }
 
+        private void LoadHeaderAvatar()
+        {
+            string url = "";
+            if (FirebaseConfig.IsDirectChat(_chatId))
+            {
+                var p = ProfileCache.Get(_peerPin);
+                if (p != null) url = p.PhotoUrl;
+            }
+            else
+            {
+                var g = ProfileCache.GetGroup(_chatId);
+                if (g != null) url = g.PhotoUrl;
+            }
+            if (!string.IsNullOrEmpty(url))
+                ChatAvatarImg.Source = MediaHelper.ToImageSource(url);
+        }
+
+        private async void HeaderProfile_Click(object sender, RoutedEventArgs e)
+        {
+            var panel = new StackPanel();
+            if (ChatAvatarImg.Source != null)
+                panel.Children.Add(new Image { Source = ChatAvatarImg.Source, Width = 96, Height = 96, Margin = new Thickness(0, 0, 0, 10) });
+
+            if (FirebaseConfig.IsDirectChat(_chatId))
+            {
+                var p = ProfileCache.Get(_peerPin);
+                panel.Children.Add(new TextBlock { Text = "PIN: " + (string.IsNullOrEmpty(_peerPin) ? "-" : _peerPin), FontWeight = FontWeight.Bold });
+                panel.Children.Add(new TextBlock { Text = "Status: " + (p?.Status ?? "Ada") });
+                if (!string.IsNullOrEmpty(p?.Bio))
+                    panel.Children.Add(new TextBlock { Text = "Bio: " + p.Bio, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+            }
+            else
+            {
+                var g = ProfileCache.GetGroup(_chatId);
+                panel.Children.Add(new TextBlock { Text = "ID Grup: " + _chatId, FontSize = 11 });
+                panel.Children.Add(new TextBlock { Text = g?.Description ?? "Grup FynzBerry", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+            }
+
+            await new ContentDialog
+            {
+                Title = _title,
+                Content = panel,
+                SecondaryButtonText = "Tutup"
+            }.ShowAsync();
+        }
+
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
             if (_pollTimer != null) { _pollTimer.Stop(); _pollTimer = null; }
@@ -62,7 +123,92 @@ namespace FynzBerryW10M.Pages
         private void MessageBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             bool hasText = !string.IsNullOrWhiteSpace(MessageBox.Text);
-            SendOrVnBtn.Content = hasText ? "➤" : "🎤";
+            SendOrVnIcon.Data = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), hasText ? SendPath : MicPath);
+        }
+
+        private void StartReply(MessageItem msg)
+        {
+            if (msg == null) return;
+            _replyId = msg.Id;
+            _replySender = msg.SenderName;
+            _replyText = string.IsNullOrEmpty(msg.Text) ? (msg.HasImage == Visibility.Visible ? "Foto" : "Pesan") : msg.Text;
+            ReplyBarText.Text = "Membalas " + _replySender + ": " + _replyText;
+            ReplyBar.Visibility = Visibility.Visible;
+        }
+
+        private void CancelReply_Click(object sender, RoutedEventArgs e)
+        {
+            _replyId = "";
+            _replySender = "";
+            _replyText = "";
+            ReplyBar.Visibility = Visibility.Collapsed;
+        }
+
+        private void Bubble_ManipulationCompleted(object sender, ManipulationCompletedRoutedEventArgs e)
+        {
+            var msg = (sender as FrameworkElement)?.Tag as MessageItem;
+            if (msg == null) return;
+            double dx = e.Cumulative.Translation.X;
+            if (dx > 45)
+            {
+                StartReply(msg);
+            }
+            else if (dx < -45)
+            {
+                ShowBubbleOptions(msg);
+            }
+        }
+
+        private void Bubble_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            var msg = (sender as FrameworkElement)?.Tag as MessageItem;
+            if (msg == null || msg.IsPoll) return;
+            ShowQuickReaction(msg);
+        }
+
+        private async void ShowQuickReaction(MessageItem msg)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            ContentDialog dlg = null;
+            foreach (var em in new[] { "❤️", "😂", "😮", "😢", "👍", "🙏" })
+            {
+                var btn = new Button { Content = em, FontSize = 22, Background = new SolidColorBrush(Colors.Transparent), Padding = new Thickness(6, 4, 6, 4), Tag = em };
+                btn.Click += async (s, a) =>
+                {
+                    string emoji = (s as Button)?.Tag as string ?? "👍";
+                    dlg?.Hide();
+                    string url = FirebaseConfig.MessagesBaseUrl(_chatId) + "/" + FirebaseConfig.EncodePath(msg.Id)
+                        + "/reactions/" + FirebaseConfig.EncodePath(SessionStore.Pin) + ".json";
+                    await RestClient.PutAsync(url, "\"" + emoji + "\"");
+                    _lastSignature = "";
+                    await LoadMessagesAsync();
+                };
+                row.Children.Add(btn);
+            }
+            dlg = new ContentDialog { Title = "Pilih Reaksi", Content = row, SecondaryButtonText = "Batal" };
+            await dlg.ShowAsync();
+        }
+
+        private async void ShowBubbleOptions(MessageItem msg)
+        {
+            var dlg = new ContentDialog
+            {
+                Title = "Opsi Pesan",
+                Content = new TextBlock { Text = string.IsNullOrEmpty(msg.Text) ? "Media / Polling" : msg.Text, TextWrapping = TextWrapping.Wrap, MaxLines = 3 },
+                PrimaryButtonText = "Balas",
+                SecondaryButtonText = "Salin"
+            };
+            var res = await dlg.ShowAsync();
+            if (res == ContentDialogResult.Primary)
+            {
+                StartReply(msg);
+            }
+            else if (res == ContentDialogResult.Secondary && !string.IsNullOrEmpty(msg.Text))
+            {
+                var dp = new DataPackage();
+                dp.SetText(msg.Text);
+                Clipboard.SetContent(dp);
+            }
         }
 
         private void ToggleEmojiBtn_Click(object sender, RoutedEventArgs e)
@@ -95,13 +241,12 @@ namespace FynzBerryW10M.Pages
         {
             string label = (sender as Button)?.Tag as string ?? "Lampiran";
             BottomDrawer.Visibility = Visibility.Collapsed;
-            var dlg = new ContentDialog
+            await new ContentDialog
             {
                 Title = label,
-                Content = new TextBlock { Text = "Pengiriman " + label + " akan ditambahkan pada update berikutnya. Polling, Emoji, Foto/Video baca, dan PING sudah aktif.", TextWrapping = TextWrapping.Wrap },
+                Content = new TextBlock { Text = "Pengiriman " + label + " sedang disiapkan. Polling, Emoji, Reaksi, Balas, dan PING sudah aktif.", TextWrapping = TextWrapping.Wrap },
                 SecondaryButtonText = "Tutup"
-            };
-            await dlg.ShowAsync();
+            }.ShowAsync();
         }
 
         private async void CreatePollBtn_Click(object sender, RoutedEventArgs e)
@@ -114,20 +259,9 @@ namespace FynzBerryW10M.Pages
             var o3 = new TextBox { PlaceholderText = "Jawaban 3 (opsional)", Margin = new Thickness(0, 0, 0, 6) };
             var o4 = new TextBox { PlaceholderText = "Jawaban 4 (opsional)", Margin = new Thickness(0, 0, 0, 8) };
             var multiCheck = new CheckBox { Content = "Suara Ganda", IsChecked = false };
-            panel.Children.Add(qBox);
-            panel.Children.Add(o1);
-            panel.Children.Add(o2);
-            panel.Children.Add(o3);
-            panel.Children.Add(o4);
-            panel.Children.Add(multiCheck);
+            panel.Children.Add(qBox); panel.Children.Add(o1); panel.Children.Add(o2); panel.Children.Add(o3); panel.Children.Add(o4); panel.Children.Add(multiCheck);
 
-            var dlg = new ContentDialog
-            {
-                Title = "Pol Baru",
-                Content = panel,
-                PrimaryButtonText = "Buat",
-                SecondaryButtonText = "Batal"
-            };
+            var dlg = new ContentDialog { Title = "Pol Baru", Content = panel, PrimaryButtonText = "Buat", SecondaryButtonText = "Batal" };
             if (await dlg.ShowAsync() == ContentDialogResult.Primary)
             {
                 string q = (qBox.Text ?? "").Trim();
@@ -152,7 +286,7 @@ namespace FynzBerryW10M.Pages
                 var payload = new JsonObject();
                 payload.SetNamedValue("senderPin", JsonValue.CreateStringValue(SessionStore.Pin));
                 payload.SetNamedValue("senderName", JsonValue.CreateStringValue(SessionStore.Name));
-                payload.SetNamedValue("text", JsonValue.CreateStringValue("📊 Polling: " + q));
+                payload.SetNamedValue("text", JsonValue.CreateStringValue("Polling: " + q));
                 payload.SetNamedValue("type", JsonValue.CreateStringValue("poll"));
                 payload.SetNamedValue("poll", pollObj);
                 payload.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
@@ -178,19 +312,14 @@ namespace FynzBerryW10M.Pages
         private async void SendOrVnBtn_Click(object sender, RoutedEventArgs e)
         {
             if (!string.IsNullOrWhiteSpace(MessageBox.Text))
-            {
                 await SendTextAsync(MessageBox.Text);
-            }
             else
-            {
-                var dlg = new ContentDialog
+                await new ContentDialog
                 {
                     Title = "Pesan Suara (VN)",
-                    Content = new TextBlock { Text = "Perekaman VN langsung di W10M sedang disiapkan. Ketik teks untuk mengirim pesan.", TextWrapping = TextWrapping.Wrap },
+                    Content = new TextBlock { Text = "Perekaman VN langsung di W10M sedang disiapkan.", TextWrapping = TextWrapping.Wrap },
                     SecondaryButtonText = "Tutup"
-                };
-                await dlg.ShowAsync();
-            }
+                }.ShowAsync();
         }
 
         private async Task LoadMessagesAsync()
@@ -199,8 +328,7 @@ namespace FynzBerryW10M.Pages
             _isLoading = true;
             try
             {
-                string url = FirebaseConfig.MessagesBaseUrl(_chatId) + ".json";
-                string raw = await RestClient.GetAsync(url);
+                string raw = await RestClient.GetAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + ".json");
                 if (!string.IsNullOrWhiteSpace(raw) && raw.Trim() != "null")
                 {
                     string sig = LocalCache.Signature(raw);
@@ -218,93 +346,115 @@ namespace FynzBerryW10M.Pages
         {
             try
             {
-                    var root = JsonObject.Parse(raw);
-                    var parsed = new List<MessageItem>();
-                    string myPin = SessionStore.Pin;
+                var root = JsonObject.Parse(raw);
+                var parsed = new List<MessageItem>();
+                string myPin = SessionStore.Pin;
 
-                    foreach (var kv in root)
+                foreach (var kv in root)
+                {
+                    if (kv.Value.ValueType != JsonValueType.Object) continue;
+                    var o = kv.Value.GetObject();
+                    string senderPin = GetStr(o, "senderPin", GetStr(o, "fromPin", ""));
+                    string senderName = GetStr(o, "senderName", GetStr(o, "fromName", senderPin));
+                    string msgType = GetStr(o, "type", "").ToLowerInvariant();
+                    string rawText = GetStr(o, "text", GetStr(o, "message", ""));
+                    var pm = MediaHelper.Parse(o, rawText);
+                    long ts = GetLong(o, "timestamp", 0);
+
+                    var item = new MessageItem
                     {
-                        if (kv.Value.ValueType != JsonValueType.Object) continue;
-                        var o = kv.Value.GetObject();
-                        string senderPin = GetStr(o, "senderPin", GetStr(o, "fromPin", ""));
-                        string senderName = GetStr(o, "senderName", GetStr(o, "fromName", senderPin));
-                        string msgType = GetStr(o, "type", "").ToLowerInvariant();
-                        string rawText = GetStr(o, "text", GetStr(o, "message", ""));
-                        var pm = MediaHelper.Parse(o, rawText);
-                        long ts = GetLong(o, "timestamp", 0);
+                        Id = kv.Key,
+                        SenderPin = senderPin,
+                        SenderName = senderName,
+                        Text = pm.CleanText,
+                        ImageUrl = pm.ImageUrl,
+                        VideoUrl = pm.VideoUrl,
+                        ImageSource = MediaHelper.ToImageSource(pm.ImageUrl),
+                        Timestamp = ts,
+                        IsMine = senderPin.Equals(myPin, StringComparison.OrdinalIgnoreCase)
+                    };
 
-                        var item = new MessageItem
+                    // Reply metadata
+                    string rSender = GetStr(o, "replyToSender", GetStr(o, "replySender", ""));
+                    string rText = GetStr(o, "replyToText", GetStr(o, "replyText", ""));
+                    if (!string.IsNullOrEmpty(rText))
+                        item.ReplyPreview = (string.IsNullOrEmpty(rSender) ? "" : rSender + ": ") + MediaHelper.StripRawMediaLinks(rText);
+
+                    // Reactions
+                    if (o.ContainsKey("reactions") && o["reactions"].ValueType == JsonValueType.Object)
+                    {
+                        var rObj = o.GetNamedObject("reactions");
+                        var counts = new Dictionary<string, int>();
+                        foreach (var rv in rObj)
                         {
-                            Id = kv.Key,
-                            SenderPin = senderPin,
-                            SenderName = senderName,
-                            Text = pm.CleanText,
-                            ImageUrl = pm.ImageUrl,
-                            VideoUrl = pm.VideoUrl,
-                            ImageSource = MediaHelper.ToImageSource(pm.ImageUrl),
-                            Timestamp = ts,
-                            IsMine = senderPin.Equals(myPin, StringComparison.OrdinalIgnoreCase)
-                        };
-
-                        if ((msgType == "poll" || o.ContainsKey("poll")) && o.ContainsKey("poll") && o["poll"].ValueType == JsonValueType.Object)
-                        {
-                            var po = o.GetNamedObject("poll");
-                            item.IsPoll = true;
-                            item.PollQuestion = GetStr(po, "question", pm.CleanText);
-                            var votesMap = new Dictionary<int, HashSet<string>>();
-                            var uniqueVoters = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-                            if (po.ContainsKey("votes") && po["votes"].ValueType == JsonValueType.Object)
-                            {
-                                var vRoot = po.GetNamedObject("votes");
-                                foreach (var vkv in vRoot)
-                                {
-                                    if (!int.TryParse(vkv.Key, out int idx)) continue;
-                                    var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                                    if (vkv.Value.ValueType == JsonValueType.Object)
-                                    {
-                                        foreach (var pkv in vkv.Value.GetObject())
-                                        {
-                                            set.Add(pkv.Key);
-                                            uniqueVoters.Add(pkv.Key);
-                                        }
-                                    }
-                                    votesMap[idx] = set;
-                                }
-                            }
-
-                            int totalVotes = votesMap.Values.Sum(s => s.Count);
-                            if (po.ContainsKey("options") && po["options"].ValueType == JsonValueType.Array)
-                            {
-                                var arr = po.GetNamedArray("options");
-                                for (int i = 0; i < arr.Count; i++)
-                                {
-                                    string optText = arr[i].ValueType == JsonValueType.String ? arr[i].GetString() : "";
-                                    var voters = votesMap.ContainsKey(i) ? votesMap[i] : new HashSet<string>();
-                                    int vc = voters.Count;
-                                    int pct = totalVotes > 0 ? (int)Math.Round(vc * 100.0 / totalVotes) : 0;
-                                    item.PollOptions.Add(new PollOptionView
-                                    {
-                                        MessageId = kv.Key,
-                                        OptionIndex = i,
-                                        Text = optText,
-                                        Votes = vc,
-                                        Percent = pct,
-                                        IsVotedByMe = voters.Contains(myPin)
-                                    });
-                                }
-                            }
-                            item.PollFooter = uniqueVoters.Count + " pemilih ikut";
+                            if (rv.Value.ValueType != JsonValueType.String) continue;
+                            string em = rv.Value.GetString();
+                            counts[em] = counts.ContainsKey(em) ? counts[em] + 1 : 1;
                         }
-
-                        parsed.Add(item);
+                        if (counts.Count > 0)
+                            item.ReactionsText = string.Join(" ", counts.Select(c => c.Key + (c.Value > 1 ? c.Value.ToString() : "")));
                     }
 
-                    var sorted = parsed.OrderBy(m => m.Timestamp).ToList();
-                    var ordered = sorted.Skip(Math.Max(0, sorted.Count - 80)).ToList();
-                    _messages.Clear();
-                    foreach (var m in ordered) _messages.Add(m);
-                    ScrollToBottom();
+                    // Interactive Poll
+                    if ((msgType == "poll" || o.ContainsKey("poll")) && o.ContainsKey("poll") && o["poll"].ValueType == JsonValueType.Object)
+                    {
+                        var po = o.GetNamedObject("poll");
+                        item.IsPoll = true;
+                        item.PollQuestion = GetStr(po, "question", pm.CleanText);
+                        var votesMap = new Dictionary<int, HashSet<string>>();
+                        var uniqueVoters = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                        if (po.ContainsKey("votes") && po["votes"].ValueType == JsonValueType.Object)
+                        {
+                            var vRoot = po.GetNamedObject("votes");
+                            foreach (var vkv in vRoot)
+                            {
+                                if (!int.TryParse(vkv.Key, out int idx)) continue;
+                                var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                                if (vkv.Value.ValueType == JsonValueType.Object)
+                                {
+                                    foreach (var pkv in vkv.Value.GetObject())
+                                    {
+                                        set.Add(pkv.Key);
+                                        uniqueVoters.Add(pkv.Key);
+                                    }
+                                }
+                                votesMap[idx] = set;
+                            }
+                        }
+
+                        int totalVotes = votesMap.Values.Sum(s => s.Count);
+                        if (po.ContainsKey("options") && po["options"].ValueType == JsonValueType.Array)
+                        {
+                            var arr = po.GetNamedArray("options");
+                            for (int i = 0; i < arr.Count; i++)
+                            {
+                                string optText = arr[i].ValueType == JsonValueType.String ? arr[i].GetString() : "";
+                                var voters = votesMap.ContainsKey(i) ? votesMap[i] : new HashSet<string>();
+                                int vc = voters.Count;
+                                int pct = totalVotes > 0 ? (int)Math.Round(vc * 100.0 / totalVotes) : 0;
+                                item.PollOptions.Add(new PollOptionView
+                                {
+                                    MessageId = kv.Key,
+                                    OptionIndex = i,
+                                    Text = optText,
+                                    Votes = vc,
+                                    Percent = pct,
+                                    IsVotedByMe = voters.Contains(myPin)
+                                });
+                            }
+                        }
+                        item.PollFooter = uniqueVoters.Count + " pemilih ikut";
+                    }
+
+                    parsed.Add(item);
+                }
+
+                var sorted = parsed.OrderBy(m => m.Timestamp).ToList();
+                var ordered = sorted.Skip(Math.Max(0, sorted.Count - 80)).ToList();
+                _messages.Clear();
+                foreach (var m in ordered) _messages.Add(m);
+                ScrollToBottom();
             }
             catch { }
         }
@@ -334,6 +484,8 @@ namespace FynzBerryW10M.Pages
             string text = (rawText ?? "").Trim();
             if (string.IsNullOrEmpty(text) || string.IsNullOrWhiteSpace(_chatId)) return;
 
+            string rs = _replySender, rt = _replyText, rid = _replyId;
+            CancelReply_Click(null, null);
             MessageBox.Text = "";
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -343,6 +495,7 @@ namespace FynzBerryW10M.Pages
                 SenderPin = SessionStore.Pin,
                 SenderName = SessionStore.Name,
                 Text = text,
+                ReplyPreview = string.IsNullOrEmpty(rt) ? "" : (rs + ": " + rt),
                 Timestamp = now,
                 IsMine = true
             });
@@ -354,9 +507,14 @@ namespace FynzBerryW10M.Pages
             payload.SetNamedValue("text", JsonValue.CreateStringValue(text));
             payload.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
             payload.SetNamedValue("type", JsonValue.CreateStringValue(text.ToUpperInvariant().StartsWith("PING") ? "ping" : "text"));
+            if (!string.IsNullOrEmpty(rt))
+            {
+                payload.SetNamedValue("replyToId", JsonValue.CreateStringValue(rid));
+                payload.SetNamedValue("replyToSender", JsonValue.CreateStringValue(rs));
+                payload.SetNamedValue("replyToText", JsonValue.CreateStringValue(rt));
+            }
 
             await RestClient.PostAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + ".json", payload.Stringify());
-
             var chatPatch = new JsonObject();
             chatPatch.SetNamedValue("lastMessage", JsonValue.CreateStringValue(text));
             chatPatch.SetNamedValue("lastTimestamp", JsonValue.CreateNumberValue(now));
@@ -366,8 +524,7 @@ namespace FynzBerryW10M.Pages
 
         private void ScrollToBottom()
         {
-            if (_messages.Count > 0)
-                MessagesList.ScrollIntoView(_messages[_messages.Count - 1]);
+            if (_messages.Count > 0) MessagesList.ScrollIntoView(_messages[_messages.Count - 1]);
         }
 
         private void BackBtn_Click(object sender, RoutedEventArgs e)

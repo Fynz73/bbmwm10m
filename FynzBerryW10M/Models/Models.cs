@@ -76,6 +76,10 @@ namespace FynzBerryW10M.Models
         public Visibility PollVisibility => IsPoll ? Visibility.Visible : Visibility.Collapsed;
         public string PollQuestion { get; set; }
         public string PollFooter { get; set; }
+        public string ReplyPreview { get; set; }
+        public Visibility HasReply => !string.IsNullOrEmpty(ReplyPreview) ? Visibility.Visible : Visibility.Collapsed;
+        public string ReactionsText { get; set; }
+        public Visibility HasReactions => !string.IsNullOrEmpty(ReactionsText) ? Visibility.Visible : Visibility.Collapsed;
         public List<PollOptionView> PollOptions { get; set; } = new List<PollOptionView>();
         public long Timestamp { get; set; }
         public bool IsMine { get; set; }
@@ -163,6 +167,7 @@ namespace FynzBerryW10M.Models
     {
         public string Label { get; set; }
         public string IconGlyph { get; set; }
+        public string SvgData { get; set; }
         public Brush CircleColor { get; set; }
         public string ActionKey { get; set; }
     }

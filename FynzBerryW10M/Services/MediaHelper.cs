@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
+using System.Net.Http;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Windows.Data.Json;
 using Windows.Storage.Streams;
 using Windows.UI;
@@ -27,14 +30,26 @@ namespace FynzBerryW10M.Services
         private static readonly Regex DriveIdParam = new Regex(@"[?&]id=([a-zA-Z0-9_-]{10,})");
         private static readonly Regex DataUriRegex = new Regex(@"(?:\[FOTO\]\s*)?(data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)", RegexOptions.IgnoreCase);
 
+        private static readonly HttpClient ImgClient = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+        private static readonly Dictionary<string, ImageSource> MemImages = new Dictionary<string, ImageSource>(StringComparer.Ordinal);
+
+        static MediaHelper()
+        {
+            try
+            {
+                ImgClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Mobile; rv:10.0) FynzBerry/1.5");
+            }
+            catch { }
+        }
+
         public static string StripRawMediaLinks(string raw)
         {
             if (string.IsNullOrWhiteSpace(raw)) return "";
             var pm = Parse(null, raw);
             if (!string.IsNullOrWhiteSpace(pm.CleanText)) return pm.CleanText;
-            if (!string.IsNullOrEmpty(pm.VideoUrl)) return "🎥 Video";
-            if (!string.IsNullOrEmpty(pm.AudioUrl)) return "🎵 Audio";
-            if (!string.IsNullOrEmpty(pm.ImageUrl)) return "📷 Foto";
+            if (!string.IsNullOrEmpty(pm.VideoUrl)) return "Video";
+            if (!string.IsNullOrEmpty(pm.AudioUrl)) return "Audio";
+            if (!string.IsNullOrEmpty(pm.ImageUrl)) return "Foto";
             return "";
         }
 
@@ -45,7 +60,7 @@ namespace FynzBerryW10M.Services
 
             if (obj != null)
             {
-                string img = FirstNonEmpty(obj, "imageUrl", "mediaUrl", "photoUrl", "media");
+                string img = FirstNonEmpty(obj, "imageUrl", "mediaUrl", "photoUrl", "media", "stickerUrl", "gifUrl");
                 string vid = FirstNonEmpty(obj, "videoUrl");
                 string aud = FirstNonEmpty(obj, "audioUrl");
                 string type = FirstNonEmpty(obj, "type", "mediaType").ToLowerInvariant();
@@ -95,7 +110,6 @@ namespace FynzBerryW10M.Services
                 return "";
             });
 
-            // Sembunyikan SEMUA link Google Drive / Docs / googleusercontent dari teks
             text = GoogleUrlRegex.Replace(text, m =>
             {
                 string url = m.Value.Trim();
@@ -116,6 +130,16 @@ namespace FynzBerryW10M.Services
             return pm;
         }
 
+        public static string ExtractDriveId(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return "";
+            var m1 = DriveIdD.Match(url);
+            if (m1.Success) return m1.Groups[1].Value;
+            var m2 = DriveIdParam.Match(url);
+            if (m2.Success) return m2.Groups[1].Value;
+            return "";
+        }
+
         public static string NormalizeDirectUrl(string url)
         {
             if (string.IsNullOrWhiteSpace(url)) return "";
@@ -124,10 +148,10 @@ namespace FynzBerryW10M.Services
 
             if (url.Contains("drive.google.com") || url.Contains("docs.google.com"))
             {
-                var m1 = DriveIdD.Match(url);
-                if (m1.Success) return "https://drive.google.com/uc?export=view&id=" + m1.Groups[1].Value;
-                var m2 = DriveIdParam.Match(url);
-                if (m2.Success) return "https://drive.google.com/uc?export=view&id=" + m2.Groups[1].Value;
+                string id = ExtractDriveId(url);
+                // thumbnail?sz=w800 bekerja jauh lebih stabil di Windows 10 Mobile tanpa redirect HTML
+                if (!string.IsNullOrEmpty(id))
+                    return "https://drive.google.com/thumbnail?id=" + id + "&sz=w800";
             }
             return url;
         }
@@ -150,24 +174,32 @@ namespace FynzBerryW10M.Services
         {
             if (string.IsNullOrWhiteSpace(url)) return null;
             url = NormalizeDirectUrl(url);
+            if (MemImages.TryGetValue(url, out var cached)) return cached;
+
             try
             {
                 if (url.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
                 {
                     int comma = url.IndexOf(',');
                     if (comma < 0) return null;
-                    string b64 = url.Substring(comma + 1);
-                    byte[] bytes = Convert.FromBase64String(b64);
+                    byte[] bytes = Convert.FromBase64String(url.Substring(comma + 1));
                     var bmp = new BitmapImage();
                     var stream = new InMemoryRandomAccessStream();
                     stream.WriteAsync(bytes.AsBuffer()).AsTask().GetAwaiter().GetResult();
                     stream.Seek(0);
                     bmp.SetSource(stream);
+                    MemImages[url] = bmp;
                     return bmp;
                 }
                 if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 {
-                    return new BitmapImage(new Uri(url));
+                    var bmp = new BitmapImage
+                    {
+                        CreateOptions = BitmapCreateOptions.IgnoreImageCache,
+                        UriSource = new Uri(url)
+                    };
+                    MemImages[url] = bmp;
+                    return bmp;
                 }
             }
             catch { }

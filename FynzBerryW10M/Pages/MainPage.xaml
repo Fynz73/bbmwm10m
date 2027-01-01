@@ -22,9 +22,7 @@
                 <TextBlock Text="FynzBerry BBM" FontSize="17" FontWeight="Bold" Foreground="White" />
                 <TextBlock x:Name="HeaderSub" Text="PIN: -" FontSize="11" Foreground="#E0F2FE" />
             </StackPanel>
-            <Border Grid.Column="2" Background="#0369A1" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
-                <TextBlock Text="● Live" Foreground="#BAE6FD" FontSize="10.5" FontWeight="SemiBold" />
-            </Border>
+            
         </Grid>
 
         <!-- Native 5-Tab Pivot -->
@@ -48,7 +46,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Grid Width="46" Height="46" Margin="0,0,12,0">
-                                        <Border CornerRadius="23" Background="#0089C9" Visibility="{Binding NoAvatar}">
+                                        <Border CornerRadius="23" Background="#0089C9">
                                             <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                         <Border CornerRadius="23" Visibility="{Binding HasAvatar}">
@@ -132,7 +130,7 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Grid Width="38" Height="38" Margin="0,0,10,0">
-                                                <Border CornerRadius="19" Background="#0089C9" Visibility="{Binding NoAvatar}">
+                                                <Border CornerRadius="19" Background="#0089C9">
                                                     <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
                                                 <Border CornerRadius="19" Visibility="{Binding HasAvatar}">
@@ -192,7 +190,7 @@
                                 <Border Background="#151E24" CornerRadius="10" Padding="6,10" Margin="2" HorizontalAlignment="Stretch">
                                     <StackPanel HorizontalAlignment="Center">
                                         <Grid Width="54" Height="54" HorizontalAlignment="Center" Margin="0,0,0,6">
-                                            <Border CornerRadius="27" Background="#0089C9" Visibility="{Binding NoAvatar}">
+                                            <Border CornerRadius="27" Background="#0089C9">
                                                 <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="21" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Border>
                                             <Border CornerRadius="27" Visibility="{Binding HasAvatar}">
@@ -228,7 +226,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Grid Width="44" Height="44" Margin="0,0,10,0">
-                                        <Border CornerRadius="12" Background="#0369A1" Visibility="{Binding NoAvatar}">
+                                        <Border CornerRadius="12" Background="#0369A1">
                                             <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                         <Border CornerRadius="12" Visibility="{Binding HasAvatar}">
@@ -339,7 +337,7 @@
                             <DataTemplate>
                                 <StackPanel HorizontalAlignment="Center" Padding="4,8">
                                     <Border Width="52" Height="52" CornerRadius="26" Background="{Binding CircleColor}" HorizontalAlignment="Center" Margin="0,0,0,6">
-                                        <TextBlock Text="{Binding IconGlyph}" FontSize="22" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Viewbox Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center"><Path Data="{Binding SvgData}" Fill="White" /></Viewbox>
                                     </Border>
                                     <TextBlock Text="{Binding Label}" FontSize="11" Foreground="#F1F5F9" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="2" />
                                 </StackPanel>

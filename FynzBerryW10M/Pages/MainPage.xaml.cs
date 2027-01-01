@@ -80,7 +80,7 @@ namespace FynzBerryW10M.Pages
                 if (RemoteAssetHelper.TotalAssets == 0)
                 {
                     await RemoteAssetHelper.SyncManifestAsync();
-                    AssetStatusText.Text = "Asset server terhubung: " + RemoteAssetHelper.TotalAssets + " aset siap.";
+                    AssetStatusText.Text = "Asset server: " + RemoteAssetHelper.LastStatus;
                 }
                 await Task.WhenAll(LoadChatsAsync(), LoadStoriesAsync(), LoadFeedAsync(), LoadContactsAsync(), LoadGroupsAndChannelsAsync());
             }
@@ -616,7 +616,7 @@ namespace FynzBerryW10M.Pages
         {
             var item = e.ClickedItem as ChatItem;
             if (item == null) return;
-            Frame.Navigate(typeof(ChatPage), item.ChatId + "|" + item.Title);
+            Frame.Navigate(typeof(ChatPage), item.ChatId + "|" + item.Title + "|" + (item.PeerPin ?? ""));
         }
 
         private void ContactsGrid_ItemClick(object sender, ItemClickEventArgs e)
@@ -624,7 +624,7 @@ namespace FynzBerryW10M.Pages
             var item = e.ClickedItem as ContactItem;
             if (item == null) return;
             string cid = FirebaseConfig.MakeDmChatId(SessionStore.Pin, item.Pin);
-            Frame.Navigate(typeof(ChatPage), cid + "|" + item.Name);
+            Frame.Navigate(typeof(ChatPage), cid + "|" + item.Name + "|" + item.Pin);
         }
 
         private async void GroupsChannelsList_ItemClick(object sender, ItemClickEventArgs e)
@@ -633,7 +633,7 @@ namespace FynzBerryW10M.Pages
             if (item == null) return;
             if (!item.IsChannel)
             {
-                Frame.Navigate(typeof(ChatPage), item.Id + "|" + item.Name);
+                Frame.Navigate(typeof(ChatPage), item.Id + "|" + item.Name + "|");
             }
             else
             {
@@ -652,7 +652,7 @@ namespace FynzBerryW10M.Pages
             string target = (AddPinBox.Text ?? "").Trim().ToUpperInvariant();
             if (target.Length < 4) return;
             string cid = FirebaseConfig.MakeDmChatId(SessionStore.Pin, target);
-            Frame.Navigate(typeof(ChatPage), cid + "|" + target);
+            Frame.Navigate(typeof(ChatPage), cid + "|" + target + "|" + target);
         }
 
         private async void SaveBioBtn_Click(object sender, RoutedEventArgs e)
@@ -686,27 +686,27 @@ namespace FynzBerryW10M.Pages
         {
             var tiles = new List<StationTile>
             {
-                new StationTile { Label = "Video DL", IconGlyph = "⬇", CircleColor = new SolidColorBrush(Color.FromArgb(255, 14, 165, 233)), ActionKey = "videodl" },
-                new StationTile { Label = "BBMWorld", IconGlyph = "🌐", CircleColor = new SolidColorBrush(Color.FromArgb(255, 2, 132, 199)), ActionKey = "world" },
-                new StationTile { Label = "FynzTube", IconGlyph = "▶", CircleColor = new SolidColorBrush(Color.FromArgb(255, 220, 38, 38)), ActionKey = "tube" },
-                new StationTile { Label = "Chatroom", IconGlyph = "💬", CircleColor = new SolidColorBrush(Color.FromArgb(255, 3, 105, 161)), ActionKey = "chatroom" },
-                new StationTile { Label = "Hiburan", IconGlyph = "🎮", CircleColor = new SolidColorBrush(Color.FromArgb(255, 124, 58, 237)), ActionKey = "hiburan" },
-                new StationTile { Label = "Reel", IconGlyph = "🎬", CircleColor = new SolidColorBrush(Color.FromArgb(255, 219, 39, 119)), ActionKey = "reel" },
-                new StationTile { Label = "BBMSite", IconGlyph = "📍", CircleColor = new SolidColorBrush(Color.FromArgb(255, 5, 150, 105)), ActionKey = "site" },
-                new StationTile { Label = "BBMoment", IconGlyph = "✨", CircleColor = new SolidColorBrush(Color.FromArgb(255, 13, 148, 136)), ActionKey = "moment" },
-                new StationTile { Label = "BBMnow", IconGlyph = "🔄", CircleColor = new SolidColorBrush(Color.FromArgb(255, 234, 88, 12)), ActionKey = "now" },
-                new StationTile { Label = "BBMNews", IconGlyph = "📰", CircleColor = new SolidColorBrush(Color.FromArgb(255, 15, 118, 110)), ActionKey = "news" },
-                new StationTile { Label = "Live", IconGlyph = "🎤", CircleColor = new SolidColorBrush(Color.FromArgb(255, 225, 29, 72)), ActionKey = "live" },
-                new StationTile { Label = "HD Foto", IconGlyph = "🖼", CircleColor = new SolidColorBrush(Color.FromArgb(255, 147, 51, 234)), ActionKey = "hd" },
-                new StationTile { Label = "Keamanan Akun", IconGlyph = "🔒", CircleColor = new SolidColorBrush(Color.FromArgb(255, 2, 132, 199)), ActionKey = "security" },
-                new StationTile { Label = "BBM Shop", IconGlyph = "🛍", CircleColor = new SolidColorBrush(Color.FromArgb(255, 3, 105, 161)), ActionKey = "shop" },
-                new StationTile { Label = "Jadwal Sholat", IconGlyph = "🕌", CircleColor = new SolidColorBrush(Color.FromArgb(255, 5, 150, 105)), ActionKey = "sholat" },
-                new StationTile { Label = "Kurs Mata Uang", IconGlyph = "💱", CircleColor = new SolidColorBrush(Color.FromArgb(255, 217, 119, 6)), ActionKey = "kurs" },
-                new StationTile { Label = "My Diary", IconGlyph = "📓", CircleColor = new SolidColorBrush(Color.FromArgb(255, 99, 102, 241)), ActionKey = "diary" },
-                new StationTile { Label = "Score Bola", IconGlyph = "⚽", CircleColor = new SolidColorBrush(Color.FromArgb(255, 22, 163, 74)), ActionKey = "bola" },
-                new StationTile { Label = "Custom Sticker", IconGlyph = "😊", CircleColor = new SolidColorBrush(Color.FromArgb(255, 219, 39, 119)), ActionKey = "sticker" },
-                new StationTile { Label = "Radio Digital", IconGlyph = "📻", CircleColor = new SolidColorBrush(Color.FromArgb(255, 14, 165, 233)), ActionKey = "radio" },
-                new StationTile { Label = "Kompas", IconGlyph = "🧭", CircleColor = new SolidColorBrush(Color.FromArgb(255, 3, 105, 161)), ActionKey = "kompas" }
+                new StationTile { Label = "Video DL", SvgData = "M12,3 L12,15 M7,10 L12,15 L17,10 M5,19 L19,19", CircleColor = new SolidColorBrush(Color.FromArgb(255, 14, 165, 233)), ActionKey = "videodl" },
+                new StationTile { Label = "BBMWorld", SvgData = "M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M2,12 L22,12", CircleColor = new SolidColorBrush(Color.FromArgb(255, 2, 132, 199)), ActionKey = "world" },
+                new StationTile { Label = "FynzTube", SvgData = "M8,5 L19,12 L8,19 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 220, 38, 38)), ActionKey = "tube" },
+                new StationTile { Label = "Chatroom", SvgData = "M4,4 L20,4 L20,16 L8,16 L4,20 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 3, 105, 161)), ActionKey = "chatroom" },
+                new StationTile { Label = "Hiburan", SvgData = "M6,8 L18,8 A4,4 0 0,1 22,12 A4,4 0 0,1 18,16 L15,16 L12,14 L9,16 L6,16 A4,4 0 0,1 2,12 A4,4 0 0,1 6,8 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 124, 58, 237)), ActionKey = "hiburan" },
+                new StationTile { Label = "Reel", SvgData = "M4,5 L20,5 L20,19 L4,19 Z M4,9 L20,9 M9,12 L15,15 L9,18 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 219, 39, 119)), ActionKey = "reel" },
+                new StationTile { Label = "BBMSite", SvgData = "M12,2 A7,7 0 0,1 19,9 C19,14 12,22 12,22 C12,22 5,14 5,9 A7,7 0 0,1 12,2 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 5, 150, 105)), ActionKey = "site" },
+                new StationTile { Label = "BBMoment", SvgData = "M12,2 L15,9 L22,12 L15,15 L12,22 L9,15 L2,12 L9,9 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 13, 148, 136)), ActionKey = "moment" },
+                new StationTile { Label = "BBMnow", SvgData = "M4,12 A8,8 0 0,1 18,6 L20,4 L20,10 L14,10 L16,8 A6,6 0 0,0 6,12 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 234, 88, 12)), ActionKey = "now" },
+                new StationTile { Label = "BBMNews", SvgData = "M4,5 L20,5 L20,19 L4,19 Z M7,9 L17,9 M7,13 L17,13 M7,16 L13,16", CircleColor = new SolidColorBrush(Color.FromArgb(255, 15, 118, 110)), ActionKey = "news" },
+                new StationTile { Label = "Live", SvgData = "M12,3 A3,3 0 0,1 15,6 L15,12 A3,3 0 0,1 9,12 L9,6 A3,3 0 0,1 12,3 Z M6,12 A6,6 0 0,0 18,12 M12,18 L12,21", CircleColor = new SolidColorBrush(Color.FromArgb(255, 225, 29, 72)), ActionKey = "live" },
+                new StationTile { Label = "HD Foto", SvgData = "M3,5 L21,5 L21,19 L3,19 Z M6,16 L10,11 L13,15 L16,12 L19,16 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 147, 51, 234)), ActionKey = "hd" },
+                new StationTile { Label = "Keamanan", SvgData = "M7,10 L7,7 A5,5 0 0,1 17,7 L17,10 M5,10 L19,10 L19,20 L5,20 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 2, 132, 199)), ActionKey = "security" },
+                new StationTile { Label = "BBM Shop", SvgData = "M5,8 L19,8 L18,20 L6,20 Z M9,8 A3,3 0 0,1 15,8", CircleColor = new SolidColorBrush(Color.FromArgb(255, 3, 105, 161)), ActionKey = "shop" },
+                new StationTile { Label = "Jadwal Sholat", SvgData = "M12,3 A8,8 0 1,0 20,16 A6,6 0 1,1 12,3 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 5, 150, 105)), ActionKey = "sholat" },
+                new StationTile { Label = "Kurs Uang", SvgData = "M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M12,7 L12,17 M9,10 L15,10 M9,14 L15,14", CircleColor = new SolidColorBrush(Color.FromArgb(255, 217, 119, 6)), ActionKey = "kurs" },
+                new StationTile { Label = "My Diary", SvgData = "M5,3 L19,3 L19,21 L5,21 Z M9,7 L15,7 M9,11 L15,11 M9,15 L13,15", CircleColor = new SolidColorBrush(Color.FromArgb(255, 99, 102, 241)), ActionKey = "diary" },
+                new StationTile { Label = "Score Bola", SvgData = "M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M12,7 L16,10 L14,15 L10,15 L8,10 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 22, 163, 74)), ActionKey = "bola" },
+                new StationTile { Label = "Sticker", SvgData = "M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M8,14 C9,17 15,17 16,14", CircleColor = new SolidColorBrush(Color.FromArgb(255, 219, 39, 119)), ActionKey = "sticker" },
+                new StationTile { Label = "Radio Digital", SvgData = "M3,8 L21,8 L21,20 L3,20 Z M6,8 L18,3", CircleColor = new SolidColorBrush(Color.FromArgb(255, 14, 165, 233)), ActionKey = "radio" },
+                new StationTile { Label = "Kompas", SvgData = "M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M12,6 L15,12 L12,18 L9,12 Z", CircleColor = new SolidColorBrush(Color.FromArgb(255, 3, 105, 161)), ActionKey = "kompas" }
             };
             StationGrid.ItemsSource = tiles;
         }
