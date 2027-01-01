@@ -18,15 +18,12 @@ namespace FynzBerryW10M.Services
 
     public static class UpdateHelper
     {
-        public const string CURRENT_VERSION = "1.6.0.21";
+        public const string CURRENT_VERSION = "1.6.0.28";
         public const string GITHUB_LATEST_API = "https://api.github.com/repos/Fynz73/bbmwm10m/releases/latest";
         public const string CURRENT_CHANGELOG =
-            "• Background logo aplikasi dibuat transparan (RGBA) & splash dark theme.\n" +
-            "• Profil disamakan aplikasi utama: banner/cover foto, avatar bulat, upload foto profil & banner, Status Ketersediaan, PIN BBM dengan ikon SVG Salin / QR Code / Share, Lokasi, Link/Bio, serta sub-tab Feed & Archive Story.\n" +
-            "• Tab Grup dan Channel dipisahkan sepenuhnya.\n" +
-            "• Asset server diperbaiki sesuai RemoteAssetManager.kt (baseUrl + assets.{folder}[]), sehingga semua stiker, GIF, dan emoji tampil.\n" +
-            "• Upload media (Foto/Video/Audio) berfungsi di Profil, Feed, Story, dan Chat via FileOpenPicker + DriveBridge endpoint.\n" +
-            "• Voice Note (VN) nyata dengan MediaCapture, signaling Call/Video Call ke node /calls, dan notifikasi toast untuk Pesan, PING!!!, serta Panggilan masuk.";
+            "• Fix auto-scroll ke pesan terbaru saat membuka chat/grup (ItemsUpdatingScrollMode=KeepLastItemInView + ScrollViewer.ChangeView).\n" +
+            "• Tombol panah melayang (↓ SVG) di kanan bawah chat: otomatis muncul saat scroll ke atas > 120px dan langsung melompat ke pesan paling bawah saat diketuk.\n" +
+            "• Auto-refresh tidak menarik layar ke bawah saat pengguna sedang membaca pesan lama.";
 
         public static async Task<UpdateInfo> CheckUpdateAsync()
         {

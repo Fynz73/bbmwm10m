@@ -1,5 +1,10 @@
 # Changelog — FynzBerry BBM Native W10M
 
+## v1.6.0.28 (2027-01-01)
+- **Fix Auto-Scroll Chat & Grup ke Bawah**: Menambahkan `ItemsStackPanel ItemsUpdatingScrollMode="KeepLastItemInView"` dan `ScrollViewer.ChangeView` di `ChatPage` sehingga setiap membuka obrolan langsung tampil di pesan terbaru (bukan dari paling atas).
+- **Tombol Panah Kembali ke Bawah (`↓`)**: Tombol melayang SVG di pojok kanan bawah ruang chat otomatis muncul saat pengguna scroll ke atas (> 120 px) dan otomatis hilang saat sudah di bawah.
+- **Anti-Loncat Saat Baca Pesan Lama**: Refresh background hanya ikut auto-scroll ke bawah jika posisi layar memang sedang berada di dekat pesan terbaru.
+
 ## v1.6.0.21 (2027-01-01)
 - **Logo Transparan**: Ikon aplikasi (`Square44x44Logo`, `Square150x150Logo`, `StoreLogo`) dibuat berlatar transparan dengan `BackgroundColor="transparent"` pada manifest.
 - **Profil Sesuai Aplikasi Utama (`67783.jpg`)**: Menambahkan foto **Banner/Cover**, avatar bulat bertumpuk, upload foto profil & banner, **Status Ketersediaan**, baris **PIN BBM** dengan ikon SVG **Salin / QR Code / Share**, **Lokasi**, **Link/Bio**, serta sub-tab **Feed** & **Archive Story**.

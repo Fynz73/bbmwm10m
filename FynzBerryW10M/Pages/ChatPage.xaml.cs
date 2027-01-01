@@ -16,6 +16,7 @@ using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Markup;
 using Windows.UI.Xaml.Media;
+using Windows.UI.Core;
 using Windows.UI.Xaml.Navigation;
 using FynzBerryW10M.Models;
 using FynzBerryW10M.Services;
@@ -34,6 +35,9 @@ namespace FynzBerryW10M.Pages
         private StorageFile _vnFile = null;
         private bool _isRecordingVn = false;
         private string _activeMediaTab = "emoji";
+        private ScrollViewer _chatScrollViewer = null;
+        private bool _isNearBottom = true;
+        private bool _forceScrollNext = true;
         private class RemoteAssetView
         {
             public string Url { get; set; }
@@ -82,6 +86,7 @@ namespace FynzBerryW10M.Pages
             }
 
             LoadHeaderAvatar();
+            _forceScrollNext = true;
 
             string cached = await LocalCache.ReadAsync("msg_" + _chatId);
             if (!string.IsNullOrWhiteSpace(cached))
@@ -774,7 +779,7 @@ namespace FynzBerryW10M.Pages
                 Timestamp = now,
                 IsMine = true
             });
-            ScrollToBottom();
+            ScrollToBottom(true);
 
             var payload = new JsonObject();
             payload.SetNamedValue("senderPin", JsonValue.CreateStringValue(SessionStore.Pin));
@@ -805,9 +810,61 @@ namespace FynzBerryW10M.Pages
             _lastSignature = "";
         }
 
-        private void ScrollToBottom()
+        private void MessagesList_Loaded(object sender, RoutedEventArgs e)
         {
-            if (_messages.Count > 0) MessagesList.ScrollIntoView(_messages[_messages.Count - 1]);
+            if (_chatScrollViewer != null) return;
+            _chatScrollViewer = FindVisualChild<ScrollViewer>(MessagesList);
+            if (_chatScrollViewer != null)
+            {
+                _chatScrollViewer.ViewChanged += (s, args) =>
+                {
+                    double dist = _chatScrollViewer.ScrollableHeight - _chatScrollViewer.VerticalOffset;
+                    _isNearBottom = dist < 120;
+                    ScrollBottomBtn.Visibility = dist > 120 ? Visibility.Visible : Visibility.Collapsed;
+                };
+                if (_messages.Count > 0) ScrollToBottom(true);
+            }
+        }
+
+        private static T FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+        {
+            int count = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T typed) return typed;
+                var nested = FindVisualChild<T>(child);
+                if (nested != null) return nested;
+            }
+            return null;
+        }
+
+        private void ScrollBottomBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ScrollToBottom(true);
+        }
+
+        private async void ScrollToBottom(bool force = false)
+        {
+            if (_messages.Count == 0) return;
+            bool shouldScroll = force || _forceScrollNext || _isNearBottom;
+            _forceScrollNext = false;
+            if (!shouldScroll) return;
+
+            var last = _messages[_messages.Count - 1];
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
+            {
+                try
+                {
+                    MessagesList.ScrollIntoView(last);
+                    if (_chatScrollViewer == null) _chatScrollViewer = FindVisualChild<ScrollViewer>(MessagesList);
+                    if (_chatScrollViewer != null)
+                        _chatScrollViewer.ChangeView(null, _chatScrollViewer.ScrollableHeight, null, true);
+                    ScrollBottomBtn.Visibility = Visibility.Collapsed;
+                    _isNearBottom = true;
+                }
+                catch { }
+            });
         }
 
         private void BackBtn_Click(object sender, RoutedEventArgs e)

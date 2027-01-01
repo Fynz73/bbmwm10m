@@ -69,7 +69,12 @@
         </Grid>
 
         <!-- Messages -->
-        <ListView x:Name="MessagesList" Grid.Row="1" SelectionMode="None" Padding="10,8">
+        <ListView x:Name="MessagesList" Grid.Row="1" SelectionMode="None" Padding="10,8" Loaded="MessagesList_Loaded">
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel ItemsUpdatingScrollMode="KeepLastItemInView" VerticalAlignment="Bottom" />
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -140,6 +145,26 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
+
+        <!-- Floating Scroll-to-Bottom Button (auto muncul saat scroll ke atas) -->
+        <Border x:Name="ScrollBottomBtn"
+                Grid.Row="1"
+                Visibility="Collapsed"
+                Width="40"
+                Height="40"
+                CornerRadius="20"
+                Background="#DD0089C9"
+                BorderBrush="#66FFFFFF"
+                BorderThickness="1"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="0,0,12,12">
+            <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="0" Click="ScrollBottomBtn_Click">
+                <Viewbox Width="18" Height="18">
+                    <Path Data="M4,12 L12,20 L20,12 M12,4 L12,20" Stroke="White" StrokeThickness="2.6" />
+                </Viewbox>
+            </Button>
+        </Border>
 
         <!-- Reply Preview Bar -->
         <Grid x:Name="ReplyBar" Grid.Row="2" Visibility="Collapsed" Background="#1E293B" Padding="10,6">
