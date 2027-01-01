@@ -473,8 +473,7 @@ namespace FynzBerryW10M.Pages
             payload.SetNamedValue("senderName", JsonValue.CreateStringValue(SessionStore.Name));
             payload.SetNamedValue("type", JsonValue.CreateStringValue(kind));
             string mediaTag = kind == "video" ? "[VIDEO] " : (kind == "audio" ? "[VOICE] " : "[FOTO] ");
-            string fullText = string.IsNullOrWhiteSpace(caption) ? (mediaTag + url) : (mediaTag + url + "
-" + caption);
+            string fullText = string.IsNullOrWhiteSpace(caption) ? (mediaTag + url) : (mediaTag + url + "\n" + caption);
             payload.SetNamedValue("text", JsonValue.CreateStringValue(fullText));
             payload.SetNamedValue("mediaUrl", JsonValue.CreateStringValue(url));
             if (kind == "video") payload.SetNamedValue("videoUrl", JsonValue.CreateStringValue(url));
@@ -487,6 +486,7 @@ namespace FynzBerryW10M.Pages
             string postUrl = _isChannel
                 ? (FirebaseConfig.URL_MAIN + "/channel_posts/" + FirebaseConfig.EncodePath(_chatId) + ".json")
                 : (FirebaseConfig.MessagesBaseUrl(_chatId) + ".json");
+            NotificationHelper.MarkSelfSent(_chatId, now);
             await RestClient.PostAsync(postUrl, payload.Stringify());
             _lastSignature = "";
             await LoadMessagesAsync();
