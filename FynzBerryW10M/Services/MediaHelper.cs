@@ -29,6 +29,7 @@ namespace FynzBerryW10M.Services
         private static readonly Regex DirectMediaUrlRegex = new Regex(@"https?://\S+\.(?:jpg|jpeg|png|webp|gif|mp4|webm|mov|mkv|mp3|m4a|ogg)(?:\?\S*)?", RegexOptions.IgnoreCase);
         private static readonly Regex DriveIdD = new Regex(@"/d/([a-zA-Z0-9_-]{10,})");
         private static readonly Regex DriveIdParam = new Regex(@"[?&]id=([a-zA-Z0-9_-]{10,})");
+        private static readonly Regex AssetTagRegex = new Regex(@"\[asset:([^\]]+)\]", RegexOptions.IgnoreCase);
         private static readonly Regex DataUriRegex = new Regex(@"(?:\[FOTO\]\s*)?(data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)", RegexOptions.IgnoreCase);
 
         private static readonly HttpClient ImgClient = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
@@ -136,6 +137,28 @@ namespace FynzBerryW10M.Services
                 else
                 {
                     if (string.IsNullOrEmpty(pm.ImageUrl)) pm.ImageUrl = url;
+                }
+                return "";
+            });
+
+            text = AssetTagRegex.Replace(text, m =>
+            {
+                string rel = (m.Groups[1].Value ?? "").Trim().TrimStart('/');
+                if (!string.IsNullOrEmpty(rel))
+                {
+                    string assetUrl = "https://fynz-assets.farensme6.workers.dev/" + rel;
+                    if (rel.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) || rel.EndsWith(".webm", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (string.IsNullOrEmpty(pm.VideoUrl)) pm.VideoUrl = assetUrl;
+                    }
+                    else if (rel.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) || rel.EndsWith(".m4a", StringComparison.OrdinalIgnoreCase) || rel.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (string.IsNullOrEmpty(pm.AudioUrl)) pm.AudioUrl = assetUrl;
+                    }
+                    else
+                    {
+                        if (string.IsNullOrEmpty(pm.ImageUrl)) pm.ImageUrl = assetUrl;
+                    }
                 }
                 return "";
             });

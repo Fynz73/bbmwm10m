@@ -138,7 +138,12 @@
 
                             <Grid Margin="0,2,0,0">
                                 <TextBlock Text="{Binding ReactionsText}" Visibility="{Binding HasReactions}" FontSize="12" HorizontalAlignment="Left" />
-                                <TextBlock Text="{Binding TimeText}" FontSize="10" Foreground="#CBD5E1" HorizontalAlignment="Right" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding TimeText}" FontSize="10" Foreground="#CBD5E1" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <Border Visibility="{Binding HasReceipt}" Background="{Binding ReceiptBackground}" CornerRadius="4" Padding="4,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding ReceiptLabel}" Foreground="{Binding ReceiptForeground}" FontSize="9.5" FontWeight="Bold" />
+                                    </Border>
+                                </StackPanel>
                             </Grid>
                         </StackPanel>
                     </Border>

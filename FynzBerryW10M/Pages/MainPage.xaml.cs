@@ -96,6 +96,8 @@ namespace FynzBerryW10M.Pages
                 }
 
                 await Task.WhenAll(LoadChatsAsync(), LoadStoriesAsync(), LoadFeedAsync(), LoadContactsAsync(), LoadGroupsAndChannelsAsync(), CheckIncomingCallsAsync());
+                _ = RestClient.PatchAsync(FirebaseConfig.URL_PROFILE + "/profiles/" + FirebaseConfig.EncodePath(SessionStore.Pin) + ".json",
+                    "{\"online\":true,\"lastSeen\":" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "}");
 
                 if (!_updateCheckedOnce)
                 {
@@ -310,7 +312,7 @@ namespace FynzBerryW10M.Pages
             RenderChats(raw, isRefresh);
         }
 
-        private void RenderChats(string raw, bool notifyNew)
+        private async void RenderChats(string raw, bool notifyNew)
         {
             string myPin = SessionStore.Pin;
             var list = new List<ChatItem>();
@@ -333,6 +335,7 @@ namespace FynzBerryW10M.Pages
                     string title = GetStr(o, "title", GetStr(o, "name", cid));
                     string lastMsg = MediaHelper.StripRawMediaLinks(GetStr(o, "lastMessage", ""));
                     long ts = GetLong(o, "lastTimestamp", GetLong(o, "timestamp", 0));
+                    string lastSenderPin = GetStr(o, "lastSenderPin", GetStr(o, "senderPin", GetStr(o, "fromPin", GetStr(o, "lastSender", ""))));
                     string peerPin = "";
                     string avatarUrl = GetStr(o, "photoUrl", GetStr(o, "avatar", GetStr(o, "icon", "")));
 
@@ -379,11 +382,27 @@ namespace FynzBerryW10M.Pages
             if (ordered.Count > 0)
             {
                 var top = ordered[0];
+                string topSender = "";
+                try
+                {
+                    var root2 = JsonObject.Parse(raw);
+                    if (root2.ContainsKey(top.ChatId) && root2[top.ChatId].ValueType == JsonValueType.Object)
+                    {
+                        var topObj = root2.GetNamedObject(top.ChatId);
+                        topSender = GetStr(topObj, "lastSenderPin", GetStr(topObj, "senderPin", GetStr(topObj, "fromPin", GetStr(topObj, "lastSender", ""))));
+                    }
+                }
+                catch { }
                 if (notifyNew && _lastNotifChatTs > 0 && top.Timestamp > _lastNotifChatTs)
                 {
-                    NotificationHelper.ShowMessageNotif(top.Title, top.LastMessage);
+                    bool suppress = NotificationHelper.ShouldSuppressChatNotification(top.ChatId, topSender, top.Timestamp);
+                    if (!suppress && string.IsNullOrEmpty(topSender))
+                        suppress = await NotificationHelper.IsLatestMessageFromMeAsync(top.ChatId);
+                    if (!suppress)
+                        NotificationHelper.ShowMessageNotif(top.Title, top.LastMessage);
                 }
                 if (top.Timestamp > _lastNotifChatTs) _lastNotifChatTs = top.Timestamp;
+                if (top.Timestamp > NotificationHelper.LastNotifChatTs) NotificationHelper.LastNotifChatTs = top.Timestamp;
             }
         }
 
@@ -805,6 +824,16 @@ namespace FynzBerryW10M.Pages
                 Frame.Navigate(typeof(StoryViewerPage));
         }
 
+        private void FynzAiBtn_Click(object sender, RoutedEventArgs e)
+        {
+            Frame.Navigate(typeof(FynzAiPage));
+        }
+
+        private void ShopBtn_Click(object sender, RoutedEventArgs e)
+        {
+            Frame.Navigate(typeof(ShopPage));
+        }
+
         private void SettingsBtn_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(SettingsPage));
 
         private async void OpenVideoBtn_Click(object sender, RoutedEventArgs e)
@@ -874,8 +903,10 @@ namespace FynzBerryW10M.Pages
             ProfileStatusText.Text = ok ? "Profil & bio tersimpan." : "Gagal menyimpan profil.";
         }
 
-        private void LogoutBtn_Click(object sender, RoutedEventArgs e)
+        private async void LogoutBtn_Click(object sender, RoutedEventArgs e)
         {
+            await RestClient.PatchAsync(FirebaseConfig.URL_PROFILE + "/profiles/" + FirebaseConfig.EncodePath(SessionStore.Pin) + ".json",
+                "{\"online\":false,\"lastSeen\":" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "}");
             SessionStore.Clear();
             Frame.Navigate(typeof(LoginPage));
         }

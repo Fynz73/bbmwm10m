@@ -83,6 +83,7 @@ namespace FynzBerryW10M.Pages
             {
                 CallMenuBtn.Visibility = Visibility.Visible;
                 ChatIdText.Text = FirebaseConfig.IsDirectChat(_chatId) ? "Ketuk untuk profil" : "Grup • Ketuk untuk info";
+                _ = LoadPresenceHeaderAsync();
             }
 
             LoadHeaderAvatar();
@@ -99,6 +100,34 @@ namespace FynzBerryW10M.Pages
             _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
             _pollTimer.Tick += async (s, args) => await LoadMessagesAsync();
             _pollTimer.Start();
+        }
+
+        private async Task LoadPresenceHeaderAsync()
+        {
+            if (_isChannel) return;
+            try
+            {
+                if (FirebaseConfig.IsDirectChat(_chatId) && !string.IsNullOrEmpty(_peerPin))
+                {
+                    string raw = await RestClient.GetAsync(FirebaseConfig.URL_PROFILE + "/profiles/" + FirebaseConfig.EncodePath(_peerPin) + ".json");
+                    if (!string.IsNullOrWhiteSpace(raw) && raw.Trim() != "null")
+                    {
+                        var o = JsonObject.Parse(raw);
+                        bool isOnline = o.ContainsKey("online") && o["online"].ValueType == JsonValueType.Boolean && o.GetNamedBoolean("online");
+                        long lastSeen = GetLong(o, "lastSeen", 0);
+                        if (isOnline)
+                            ChatIdText.Text = "● Online • Ketuk untuk profil";
+                        else if (lastSeen > 0)
+                        {
+                            string t = DateTimeOffset.FromUnixTimeMilliseconds(lastSeen).ToLocalTime().ToString("HH:mm");
+                            ChatIdText.Text = "Offline • Terakhir dilihat " + t;
+                        }
+                        else
+                            ChatIdText.Text = "Offline • Ketuk untuk profil";
+                    }
+                }
+            }
+            catch { }
         }
 
         private void LoadHeaderAvatar()
@@ -275,6 +304,7 @@ namespace FynzBerryW10M.Pages
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
+            NotificationHelper.ActiveChatId = "";
             if (_pollTimer != null) { _pollTimer.Stop(); _pollTimer = null; }
             base.OnNavigatedFrom(e);
         }
@@ -442,7 +472,11 @@ namespace FynzBerryW10M.Pages
             payload.SetNamedValue("senderPin", JsonValue.CreateStringValue(SessionStore.Pin));
             payload.SetNamedValue("senderName", JsonValue.CreateStringValue(SessionStore.Name));
             payload.SetNamedValue("type", JsonValue.CreateStringValue(kind));
-            payload.SetNamedValue("text", JsonValue.CreateStringValue(caption ?? ""));
+            string mediaTag = kind == "video" ? "[VIDEO] " : (kind == "audio" ? "[VOICE] " : "[FOTO] ");
+            string fullText = string.IsNullOrWhiteSpace(caption) ? (mediaTag + url) : (mediaTag + url + "
+" + caption);
+            payload.SetNamedValue("text", JsonValue.CreateStringValue(fullText));
+            payload.SetNamedValue("mediaUrl", JsonValue.CreateStringValue(url));
             if (kind == "video") payload.SetNamedValue("videoUrl", JsonValue.CreateStringValue(url));
             else if (kind == "audio") payload.SetNamedValue("audioUrl", JsonValue.CreateStringValue(url));
             else if (kind == "sticker") payload.SetNamedValue("stickerUrl", JsonValue.CreateStringValue(url));
@@ -522,6 +556,7 @@ namespace FynzBerryW10M.Pages
                 payload.SetNamedValue("poll", pollObj);
                 payload.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
 
+                NotificationHelper.MarkSelfSent(_chatId, now);
                 await RestClient.PostAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + ".json", payload.Stringify());
                 _lastSignature = "";
                 await LoadMessagesAsync();
@@ -651,7 +686,8 @@ namespace FynzBerryW10M.Pages
                         AutoPlayVideo = SessionStore.AutoPlayFeedVideo,
                         ImageSource = MediaHelper.ToImageSource(pm.ImageUrl),
                         Timestamp = ts,
-                        IsMine = senderPin.Equals(myPin, StringComparison.OrdinalIgnoreCase)
+                        IsMine = senderPin.Equals(myPin, StringComparison.OrdinalIgnoreCase),
+                        ReceiptStatus = ComputeReceipt(o, kv.Key, myPin)
                     };
 
                     // Reply metadata
@@ -735,6 +771,13 @@ namespace FynzBerryW10M.Pages
                 _messages.Clear();
                 foreach (var m in ordered) _messages.Add(m);
                 ScrollToBottom();
+                if (!_isChannel)
+                {
+                    foreach (var m in ordered.Where(x => !x.IsMine).Reverse().Take(5))
+                    {
+                        _ = RestClient.PutAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + "/" + FirebaseConfig.EncodePath(m.Id) + "/readBy/" + FirebaseConfig.EncodePath(myPin) + ".json", "true");
+                    }
+                }
             }
             catch { }
         }
@@ -777,7 +820,8 @@ namespace FynzBerryW10M.Pages
                 Text = text,
                 ReplyPreview = string.IsNullOrEmpty(rt) ? "" : (rs + ": " + rt),
                 Timestamp = now,
-                IsMine = true
+                IsMine = true,
+                ReceiptStatus = "pending"
             });
             ScrollToBottom(true);
 
@@ -801,10 +845,14 @@ namespace FynzBerryW10M.Pages
             }
             else
             {
+                NotificationHelper.MarkSelfSent(_chatId, now);
                 await RestClient.PostAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + ".json", payload.Stringify());
+                NotificationHelper.MarkSelfSent(_chatId, now);
                 var chatPatch = new JsonObject();
                 chatPatch.SetNamedValue("lastMessage", JsonValue.CreateStringValue(text));
                 chatPatch.SetNamedValue("lastTimestamp", JsonValue.CreateNumberValue(now));
+                chatPatch.SetNamedValue("lastSenderPin", JsonValue.CreateStringValue(SessionStore.Pin));
+                chatPatch.SetNamedValue("lastSender", JsonValue.CreateStringValue(SessionStore.Name));
                 await RestClient.PatchAsync(FirebaseConfig.URL_CHAT_GROUP + "/chats/" + FirebaseConfig.EncodePath(_chatId) + ".json", chatPatch.Stringify());
             }
             _lastSignature = "";
@@ -870,6 +918,33 @@ namespace FynzBerryW10M.Pages
         private void BackBtn_Click(object sender, RoutedEventArgs e)
         {
             if (Frame.CanGoBack) Frame.GoBack();
+        }
+
+        private static string ComputeReceipt(JsonObject o, string key, string myPin)
+        {
+            if (key.StartsWith("local_")) return "pending";
+            bool readByOther = false;
+            if (o.ContainsKey("readBy") && o["readBy"].ValueType == JsonValueType.Object)
+            {
+                foreach (var rk in o.GetNamedObject("readBy"))
+                {
+                    if (!rk.Key.Equals(myPin, StringComparison.OrdinalIgnoreCase))
+                    {
+                        readByOther = true;
+                        break;
+                    }
+                }
+            }
+            if (readByOther) return "read";
+            string st = GetStr(o, "status", "").ToLowerInvariant();
+            if (st == "read") return "read";
+            if (st == "delivered") return "delivered";
+            if (o.ContainsKey("deliveredBy") && o["deliveredBy"].ValueType == JsonValueType.Object)
+            {
+                foreach (var dk in o.GetNamedObject("deliveredBy"))
+                    if (!dk.Key.Equals(myPin, StringComparison.OrdinalIgnoreCase)) return "delivered";
+            }
+            return "sent"; // titik kuning: terkirim menunggu dibaca
         }
 
         private static string GetStr(JsonObject o, string key, string def)

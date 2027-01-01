@@ -18,12 +18,12 @@ namespace FynzBerryW10M.Services
 
     public static class UpdateHelper
     {
-        public const string CURRENT_VERSION = "1.6.0.28";
+        public const string CURRENT_VERSION = "1.6.0.49";
         public const string GITHUB_LATEST_API = "https://api.github.com/repos/Fynz73/bbmwm10m/releases/latest";
         public const string CURRENT_CHANGELOG =
-            "• Fix auto-scroll ke pesan terbaru saat membuka chat/grup (ItemsUpdatingScrollMode=KeepLastItemInView + ScrollViewer.ChangeView).\n" +
-            "• Tombol panah melayang (↓ SVG) di kanan bawah chat: otomatis muncul saat scroll ke atas > 120px dan langsung melompat ke pesan paling bawah saat diketuk.\n" +
-            "• Auto-refresh tidak menarik layar ke bawah saat pengguna sedang membaca pesan lama.";
+            "• Fix media upload tidak tampil di aplikasi utama: kini otomatis menambahkan tag [FOTO]/[VIDEO]/[VOICE] <url> di field text & mediaUrl sesuai ChatActivity.kt.\n" +
+            "• Status Online/Offline live: heartbeat online + lastSeen ke /profiles/{pin}, tampil di header chat DM & otomatis offline saat keluar akun.\n" +
+            "• Indikator R / D / titik kuning / titik hitam di bubble chat: R (dibaca/readBy), D (terkirim/delivered), titik kuning (menunggu dibaca), titik hitam (pending lokal), dan otomatis menandai readBy saat membuka pesan.";
 
         public static async Task<UpdateInfo> CheckUpdateAsync()
         {

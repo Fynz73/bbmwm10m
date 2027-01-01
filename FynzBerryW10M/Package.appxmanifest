@@ -8,7 +8,7 @@
   <Identity
     Name="FynzBerry.W10M.Native"
     Publisher="CN=FynzBerryDev"
-    Version="1.6.0.28" />
+    Version="1.6.0.49" />
 
   <mp:PhoneIdentity PhoneProductId="6c4a8a41-9b10-4d3e-8e65-82b2d83a1010" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 

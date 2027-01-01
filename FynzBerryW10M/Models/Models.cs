@@ -124,6 +124,36 @@ namespace FynzBerryW10M.Models
         public List<PollOptionView> PollOptions { get; set; } = new List<PollOptionView>();
         public long Timestamp { get; set; }
         public bool IsMine { get; set; }
+        public string ReceiptStatus { get; set; } = ""; // "pending", "sent", "delivered", "read"
+        public Visibility HasReceipt => IsMine ? Visibility.Visible : Visibility.Collapsed;
+        public string ReceiptLabel
+        {
+            get
+            {
+                if (!IsMine) return "";
+                if (ReceiptStatus == "read") return "R";
+                if (ReceiptStatus == "delivered") return "D";
+                return "●";
+            }
+        }
+        public Brush ReceiptBackground
+        {
+            get
+            {
+                if (ReceiptStatus == "read") return new SolidColorBrush(Color.FromArgb(255, 14, 165, 233)); // cyan R
+                if (ReceiptStatus == "delivered") return new SolidColorBrush(Color.FromArgb(255, 71, 85, 105)); // gray D
+                if (ReceiptStatus == "sent") return new SolidColorBrush(Color.FromArgb(255, 234, 179, 8)); // kuning menunggu dibaca
+                return new SolidColorBrush(Color.FromArgb(255, 15, 23, 42)); // titik hitam pending
+            }
+        }
+        public Brush ReceiptForeground
+        {
+            get
+            {
+                if (ReceiptStatus == "sent") return new SolidColorBrush(Color.FromArgb(255, 15, 23, 42));
+                return new SolidColorBrush(Colors.White);
+            }
+        }
         public bool IsPing => !string.IsNullOrEmpty(Text) && Text.Trim().ToUpperInvariant().StartsWith("PING");
 
         public HorizontalAlignment Alignment => IsMine ? HorizontalAlignment.Right : HorizontalAlignment.Left;

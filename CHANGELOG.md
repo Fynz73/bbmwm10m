@@ -1,4 +1,18 @@
+## v1.6.0.49
+- Menambahkan halaman **FynzAI** (`FynzAiPage` & `FynzAiHelper`) yang diakses lewat ikon bintang di header utama, mendukung Gemini API Key pribadi maupun fallback otomatis ke server gratis `text.pollinations.ai`.
+- Memperbaiki `MediaHelper.Parse()` untuk mengenali tag `[asset:...]` (seperti `[asset:emoji/file_10.webp]`), menyembunyikan teks tag mentah di bubble chat, dan mengonversinya menjadi URL langsung `https://fynz-assets.farensme6.workers.dev/...`.
+
+## v1.6.0.42
+- Memperbaiki notifikasi agar pesan yang kita kirim sendiri tidak lagi memunculkan toast notifikasi (`lastSenderPin`, `ActiveChatId`, `MarkSelfSent`, dan fallback cek pesan terakhir).
+- Menambahkan background polling + `ExtendedExecutionSession` saat `EnteredBackground` agar notifikasi pesan dan panggilan tetap muncul ketika aplikasi berada di Recent Apps.
+- Menambahkan halaman **BBM Shop** tersinkron dengan aplikasi utama (`coins`, `lastCoinClaimAt`, `ownedThemes`, `ownedBubbles`, `ownedBadges`, `selectedTheme`, `selectedBubble`, `badgeType`, `badgeColor`, `referralCode`): 24 Tema, 24 Bubble, Badge (Centang/Joystick/Crown/VIP × 7 warna), Sticker Shop (Coming Soon), dan tab Fitur.
+
 # Changelog — FynzBerry BBM Native W10M
+
+## v1.6.0.35 (2027-01-01)
+- **Fix Media Upload Tampil di Aplikasi Utama (`67904.jpg`)**: `SendMediaAsync()` kini menyertakan tag **`[FOTO] <url>`**, **`[VIDEO] <url>`**, **`[VOICE] <url>`** di field `text` plus `mediaUrl` sehingga langsung terbaca dan tampil normal di aplikasi Android utama.
+- **Online / Offline Presence Live**: Menambahkan heartbeat `{ "online": true, "lastSeen": ... }` ke `/profiles/{pin}` saat aplikasi aktif, set `"online": false` saat keluar akun, dan menampilkan status **Online / Terakhir dilihat** di header chat DM.
+- **Indikator R / D, Titik Kuning & Titik Hitam**: Bubble pesan keluar sekarang menampilkan **`R`** (biru, sudah dibaca di `readBy`), **`D`** (abu-abu, delivered), **titik kuning `●`** (terkirim menunggu dibaca), dan **titik hitam `●`** (pending lokal). Pesan masuk otomatis ditandai `readBy/{myPin}: true`.
 
 ## v1.6.0.28 (2027-01-01)
 - **Fix Auto-Scroll Chat & Grup ke Bawah**: Menambahkan `ItemsStackPanel ItemsUpdatingScrollMode="KeepLastItemInView"` dan `ScrollViewer.ChangeView` di `ChatPage` sehingga setiap membuka obrolan langsung tampil di pesan terbaru (bukan dari paling atas).
