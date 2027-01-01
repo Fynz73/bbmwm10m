@@ -37,6 +37,7 @@
     <Compile Include="Services\FirebaseConfig.cs" />
     <Compile Include="Services\RestClient.cs" />
     <Compile Include="Services\SessionStore.cs" />
+    <Compile Include="Services\LocalCache.cs" />
     <Compile Include="Services\MediaHelper.cs" />
     <Compile Include="Services\ProfileCache.cs" />
     <Compile Include="Services\RemoteAssetHelper.cs" />

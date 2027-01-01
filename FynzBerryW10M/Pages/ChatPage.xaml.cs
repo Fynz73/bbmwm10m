@@ -40,6 +40,12 @@ namespace FynzBerryW10M.Pages
             ChatTitleText.Text = _title;
             ChatIdText.Text = FirebaseConfig.IsDirectChat(_chatId) ? "Obrolan Pribadi" : "Grup";
 
+            string cached = await LocalCache.ReadAsync("msg_" + _chatId);
+            if (!string.IsNullOrWhiteSpace(cached))
+            {
+                _lastSignature = LocalCache.Signature(cached);
+                RenderMessagesJson(cached);
+            }
             await LoadMessagesAsync();
 
             _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
@@ -197,10 +203,21 @@ namespace FynzBerryW10M.Pages
                 string raw = await RestClient.GetAsync(url);
                 if (!string.IsNullOrWhiteSpace(raw) && raw.Trim() != "null")
                 {
-                    string sig = raw.Length + ":" + raw.GetHashCode();
+                    string sig = LocalCache.Signature(raw);
                     if (sig == _lastSignature) return;
                     _lastSignature = sig;
+                    await LocalCache.WriteAsync("msg_" + _chatId, raw);
+                    RenderMessagesJson(raw);
+                }
+            }
+            catch { }
+            finally { _isLoading = false; }
+        }
 
+        private void RenderMessagesJson(string raw)
+        {
+            try
+            {
                     var root = JsonObject.Parse(raw);
                     var parsed = new List<MessageItem>();
                     string myPin = SessionStore.Pin;
@@ -288,10 +305,8 @@ namespace FynzBerryW10M.Pages
                     _messages.Clear();
                     foreach (var m in ordered) _messages.Add(m);
                     ScrollToBottom();
-                }
             }
             catch { }
-            finally { _isLoading = false; }
         }
 
         private async void OpenVideoBtn_Click(object sender, RoutedEventArgs e)

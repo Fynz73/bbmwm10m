@@ -16,6 +16,14 @@ namespace FynzBerryW10M.Pages
 {
     public sealed partial class MainPage : Page
     {
+        private DispatcherTimer _syncTimer;
+        private bool _syncing = false;
+        private string _sigChats = "";
+        private string _sigStories = "";
+        private string _sigFeeds = "";
+        private string _sigContacts = "";
+        private string _sigChannels = "";
+
         public MainPage()
         {
             this.InitializeComponent();
@@ -25,8 +33,58 @@ namespace FynzBerryW10M.Pages
         {
             base.OnNavigatedTo(e);
             PopulateStation();
+            // 1. Render instan dari cache internal (0ms tanpa tunggu internet)
+            await ProfileCache.LoadFromDiskAsync();
             UpdateMyProfileUi();
-            await RefreshAllAsync();
+            await LoadAllFromCacheAsync();
+
+            // 2. Sinkron diam-diam di background & hanya update UI jika ada data baru
+            await SyncAllQuietAsync();
+
+            if (_syncTimer == null)
+            {
+                _syncTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+                _syncTimer.Tick += async (s, args) => await SyncAllQuietAsync();
+            }
+            _syncTimer.Start();
+        }
+
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            if (_syncTimer != null) _syncTimer.Stop();
+            base.OnNavigatedFrom(e);
+        }
+
+        private async Task LoadAllFromCacheAsync()
+        {
+            string cChats = await LocalCache.ReadAsync("chats");
+            if (!string.IsNullOrEmpty(cChats)) { _sigChats = LocalCache.Signature(cChats); RenderChats(cChats); }
+            string cStories = await LocalCache.ReadAsync("stories");
+            if (!string.IsNullOrEmpty(cStories)) { _sigStories = LocalCache.Signature(cStories); RenderStories(cStories); }
+            string cFeeds = await LocalCache.ReadAsync("feeds");
+            if (!string.IsNullOrEmpty(cFeeds)) { _sigFeeds = LocalCache.Signature(cFeeds); RenderFeeds(cFeeds); }
+            string cContacts = await LocalCache.ReadAsync("contacts_" + SessionStore.Pin);
+            if (!string.IsNullOrEmpty(cContacts)) { _sigContacts = LocalCache.Signature(cContacts); RenderContacts(cContacts); }
+            string cChannels = await LocalCache.ReadAsync("channels");
+            if (!string.IsNullOrEmpty(cChannels)) { _sigChannels = LocalCache.Signature(cChannels); RenderGroupsAndChannels(cChannels); }
+        }
+
+        private async Task SyncAllQuietAsync()
+        {
+            if (_syncing) return;
+            _syncing = true;
+            try
+            {
+                bool profChanged = await ProfileCache.SyncRemoteAsync();
+                if (profChanged) UpdateMyProfileUi();
+                if (RemoteAssetHelper.TotalAssets == 0)
+                {
+                    await RemoteAssetHelper.SyncManifestAsync();
+                    AssetStatusText.Text = "Asset server terhubung: " + RemoteAssetHelper.TotalAssets + " aset siap.";
+                }
+                await Task.WhenAll(LoadChatsAsync(), LoadStoriesAsync(), LoadFeedAsync(), LoadContactsAsync(), LoadGroupsAndChannelsAsync());
+            }
+            finally { _syncing = false; }
         }
 
         private void UpdateMyProfileUi()
@@ -53,18 +111,7 @@ namespace FynzBerryW10M.Pages
                 MyAvatarImage.Source = MediaHelper.ToImageSource(me.PhotoUrl);
         }
 
-        private async void RefreshBtn_Click(object sender, RoutedEventArgs e)
-        {
-            await RefreshAllAsync();
-        }
 
-        private async Task RefreshAllAsync()
-        {
-            await Task.WhenAll(ProfileCache.LoadAllAsync(), RemoteAssetHelper.SyncManifestAsync());
-            UpdateMyProfileUi();
-            AssetStatusText.Text = "Asset server terhubung: " + RemoteAssetHelper.TotalAssets + " aset siap.";
-            await Task.WhenAll(LoadChatsAsync(), LoadStoriesAsync(), LoadFeedAsync(), LoadContactsAsync(), LoadGroupsAndChannelsAsync());
-        }
 
         private void ContactsGrid_SizeChanged(object sender, SizeChangedEventArgs e)
         {
@@ -78,10 +125,18 @@ namespace FynzBerryW10M.Pages
 
         private async Task LoadChatsAsync()
         {
-            string myPin = SessionStore.Pin;
             string raw = await RestClient.GetAsync(FirebaseConfig.URL_CHAT_GROUP + "/chats.json");
             if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null") return;
+            string sig = LocalCache.Signature(raw);
+            if (sig == _sigChats) return;
+            _sigChats = sig;
+            await LocalCache.WriteAsync("chats", raw);
+            RenderChats(raw);
+        }
 
+        private void RenderChats(string raw)
+        {
+            string myPin = SessionStore.Pin;
             var list = new List<ChatItem>();
             try
             {
@@ -149,6 +204,15 @@ namespace FynzBerryW10M.Pages
         {
             string raw = await RestClient.GetAsync(FirebaseConfig.URL_STATUS + "/stories.json");
             if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null") return;
+            string sig = LocalCache.Signature(raw);
+            if (sig == _sigStories) return;
+            _sigStories = sig;
+            await LocalCache.WriteAsync("stories", raw);
+            RenderStories(raw);
+        }
+
+        private void RenderStories(string raw)
+        {
 
             var list = new List<JsonObject>();
             try
@@ -211,6 +275,15 @@ namespace FynzBerryW10M.Pages
         {
             string raw = await RestClient.GetAsync(FirebaseConfig.URL_STATUS + "/feeds.json");
             if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null") return;
+            string sig = LocalCache.Signature(raw);
+            if (sig == _sigFeeds) return;
+            _sigFeeds = sig;
+            await LocalCache.WriteAsync("feeds", raw);
+            RenderFeeds(raw);
+        }
+
+        private void RenderFeeds(string raw)
+        {
 
             var list = new List<FeedItem>();
             try
@@ -262,6 +335,15 @@ namespace FynzBerryW10M.Pages
         {
             string raw = await RestClient.GetAsync(FirebaseConfig.URL_USER_CONTACT + "/contacts/" + FirebaseConfig.EncodePath(SessionStore.Pin) + ".json");
             if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null") return;
+            string sig = LocalCache.Signature(raw);
+            if (sig == _sigContacts) return;
+            _sigContacts = sig;
+            await LocalCache.WriteAsync("contacts_" + SessionStore.Pin, raw);
+            RenderContacts(raw);
+        }
+
+        private void RenderContacts(string raw)
+        {
 
             var list = new List<ContactItem>();
             try
@@ -302,6 +384,17 @@ namespace FynzBerryW10M.Pages
 
         private async Task LoadGroupsAndChannelsAsync()
         {
+            string rawCh = await RestClient.GetAsync(FirebaseConfig.URL_MAIN + "/channels.json");
+            if (string.IsNullOrWhiteSpace(rawCh) || rawCh.Trim() == "null") return;
+            string sig = LocalCache.Signature(rawCh);
+            if (sig == _sigChannels) return;
+            _sigChannels = sig;
+            await LocalCache.WriteAsync("channels", rawCh);
+            RenderGroupsAndChannels(rawCh);
+        }
+
+        private void RenderGroupsAndChannels(string rawCh)
+        {
             var items = new List<GroupChannelItem>();
             int groupCount = 0;
 
@@ -318,7 +411,6 @@ namespace FynzBerryW10M.Pages
                 });
             }
 
-            string rawCh = await RestClient.GetAsync(FirebaseConfig.URL_MAIN + "/channels.json");
             if (!string.IsNullOrWhiteSpace(rawCh) && rawCh.Trim() != "null")
             {
                 try

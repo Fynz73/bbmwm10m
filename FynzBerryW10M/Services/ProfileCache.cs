@@ -27,6 +27,8 @@ namespace FynzBerryW10M.Services
     {
         private static readonly Dictionary<string, CachedProfile> Profiles = new Dictionary<string, CachedProfile>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, CachedGroup> Groups = new Dictionary<string, CachedGroup>(StringComparer.OrdinalIgnoreCase);
+        private static string _sigProfiles = "";
+        private static string _sigGroups = "";
 
         public static CachedProfile Get(string pin)
         {
@@ -42,15 +44,54 @@ namespace FynzBerryW10M.Services
 
         public static IEnumerable<CachedGroup> AllGroups => Groups.Values;
 
-        public static async Task LoadAllAsync()
+        public static async Task LoadFromDiskAsync()
         {
-            await Task.WhenAll(LoadProfilesAsync(), LoadGroupsAsync());
+            string pRaw = await LocalCache.ReadAsync("profiles");
+            if (!string.IsNullOrWhiteSpace(pRaw)) ParseProfiles(pRaw);
+            string gRaw = await LocalCache.ReadAsync("groups");
+            if (!string.IsNullOrWhiteSpace(gRaw)) ParseGroups(gRaw);
         }
 
-        private static async Task LoadProfilesAsync()
+        public static async Task<bool> SyncRemoteAsync()
+        {
+            var t1 = SyncProfilesAsync();
+            var t2 = SyncGroupsAsync();
+            await Task.WhenAll(t1, t2);
+            return t1.Result || t2.Result;
+        }
+
+        public static async Task LoadAllAsync()
+        {
+            await LoadFromDiskAsync();
+            await SyncRemoteAsync();
+        }
+
+        private static async Task<bool> SyncProfilesAsync()
         {
             string raw = await RestClient.GetAsync(FirebaseConfig.URL_PROFILE + "/profiles.json");
-            if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null") return;
+            if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null") return false;
+            string sig = LocalCache.Signature(raw);
+            if (sig == _sigProfiles) return false;
+            _sigProfiles = sig;
+            ParseProfiles(raw);
+            await LocalCache.WriteAsync("profiles", raw);
+            return true;
+        }
+
+        private static async Task<bool> SyncGroupsAsync()
+        {
+            string raw = await RestClient.GetAsync(FirebaseConfig.URL_CHAT_GROUP + "/groups.json");
+            if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null") return false;
+            string sig = LocalCache.Signature(raw);
+            if (sig == _sigGroups) return false;
+            _sigGroups = sig;
+            ParseGroups(raw);
+            await LocalCache.WriteAsync("groups", raw);
+            return true;
+        }
+
+        private static void ParseProfiles(string raw)
+        {
             try
             {
                 var root = JsonObject.Parse(raw);
@@ -73,10 +114,8 @@ namespace FynzBerryW10M.Services
             catch { }
         }
 
-        private static async Task LoadGroupsAsync()
+        private static void ParseGroups(string raw)
         {
-            string raw = await RestClient.GetAsync(FirebaseConfig.URL_CHAT_GROUP + "/groups.json");
-            if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null") return;
             try
             {
                 var root = JsonObject.Parse(raw);
