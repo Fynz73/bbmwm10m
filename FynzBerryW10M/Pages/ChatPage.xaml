@@ -73,9 +73,12 @@
                             </Border>
 
                             <Border Visibility="{Binding HasImage}" CornerRadius="8" Background="#0E1418" Margin="0,4,0,4">
-                                <Image Source="{Binding ImageSource}" Stretch="Uniform" MaxHeight="240" />
+                                <Image Source="{Binding ImageSource}" Stretch="Uniform" MinWidth="110" MaxHeight="280" />
                             </Border>
-                            <Button Content="Putar Video" Visibility="{Binding HasVideo}" Background="#0369A1" Foreground="White" Margin="0,4,0,4" Click="OpenVideoBtn_Click" Tag="{Binding VideoUrl}" />
+                            <Border Visibility="{Binding ShowInlineVideo}" CornerRadius="8" Background="#000000" Margin="0,4,0,4">
+                                <MediaElement Source="{Binding VideoSourceUri}" AutoPlay="True" AreTransportControlsEnabled="True" Stretch="Uniform" MaxHeight="240" />
+                            </Border>
+                            <Button Content="▶ Putar Video" Visibility="{Binding ShowVideoButton}" Background="#0369A1" Foreground="White" Margin="0,4,0,4" Click="OpenVideoBtn_Click" Tag="{Binding VideoUrl}" />
                             <TextBlock Text="{Binding Text}" Visibility="{Binding HasText}" FontSize="14" Foreground="White" TextWrapping="Wrap" Margin="0,2,0,2" />
 
                             <!-- Interactive Poll Bubble -->

@@ -674,19 +674,13 @@ namespace FynzBerryW10M.Pages
         {
             var item = e.ClickedItem as GroupChannelItem;
             if (item == null) return;
-            if (!item.IsChannel)
+            if (item.IsChannel)
             {
-                Frame.Navigate(typeof(ChatPage), item.Id + "|" + item.Name + "|");
+                Frame.Navigate(typeof(ChatPage), item.Id + "|" + item.Name + "|CHANNEL");
             }
             else
             {
-                var dlg = new ContentDialog
-                {
-                    Title = item.Name,
-                    Content = new TextBlock { Text = string.IsNullOrEmpty(item.Description) ? "Channel FynzBerry" : item.Description, TextWrapping = TextWrapping.Wrap },
-                    SecondaryButtonText = "Tutup"
-                };
-                await dlg.ShowAsync();
+                Frame.Navigate(typeof(ChatPage), item.Id + "|" + item.Name + "|");
             }
         }
 

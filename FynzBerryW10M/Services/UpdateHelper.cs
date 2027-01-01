@@ -18,14 +18,13 @@ namespace FynzBerryW10M.Services
 
     public static class UpdateHelper
     {
-        public const string CURRENT_VERSION = "1.6.0.0";
+        public const string CURRENT_VERSION = "1.6.0.7";
         public const string GITHUB_LATEST_API = "https://api.github.com/repos/Fynz73/bbmwm10m/releases/latest";
         public const string CURRENT_CHANGELOG =
-            "• Preview Story langsung tampil di strip Kabar (foto, thumbnail video, atau kartu warna).\n" +
-            "• Story Viewer layar penuh (bukan pop-up) dengan progress bar, tap kiri/kanan, balas story ke DM, tombol suka, dan putar video langsung.\n" +
-            "• Video pada status/Feed langsung diputar otomatis di dalam kartu (bisa dimatikan lewat Pengaturan).\n" +
-            "• Menu Pengaturan baru (ikon gerigi di header): kontrol auto-play video, hapus cache lokal, info versi, dan cek update langsung.\n" +
-            "• Sistem In-App Update otomatis dari Firebase (app_update_w10m) & GitHub Releases.";
+            "• Fix build error CS1061 (FontWeight.Bold -> FontWeights.Bold) di ChatPage.\n" +
+            "• Channel sekarang bisa langsung dibuka untuk membaca postingan/pesan.\n" +
+            "• Perbaikan media di bubble chat: deteksi URL foto/video/stiker/GIF lebih lengkap + putar video inline sesuai Pengaturan.\n" +
+            "• Aturan versi baru: kenaikan +0.0.0.7 per pembaruan.";
 
         public static async Task<UpdateInfo> CheckUpdateAsync()
         {

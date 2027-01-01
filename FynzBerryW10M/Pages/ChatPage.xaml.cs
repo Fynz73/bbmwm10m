@@ -7,6 +7,7 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.Data.Json;
 using Windows.System;
 using Windows.UI;
+using Windows.UI.Text;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
@@ -23,6 +24,7 @@ namespace FynzBerryW10M.Pages
         private string _chatId = "";
         private string _title = "";
         private string _peerPin = "";
+        private bool _isChannel = false;
         private string _replyId = "";
         private string _replySender = "";
         private string _replyText = "";
@@ -51,7 +53,8 @@ namespace FynzBerryW10M.Pages
 
             ChatTitleText.Text = _title;
             ChatAvatarInitial.Text = string.IsNullOrEmpty(_title) ? "C" : _title.Substring(0, 1).ToUpperInvariant();
-            ChatIdText.Text = FirebaseConfig.IsDirectChat(_chatId) ? "Ketuk untuk profil" : "Grup • Ketuk untuk info";
+            _isChannel = string.Equals(_peerPin, "CHANNEL", StringComparison.OrdinalIgnoreCase);
+            ChatIdText.Text = _isChannel ? "Channel • Ketuk untuk info" : (FirebaseConfig.IsDirectChat(_chatId) ? "Ketuk untuk profil" : "Grup • Ketuk untuk info");
 
             LoadHeaderAvatar();
 
@@ -94,7 +97,7 @@ namespace FynzBerryW10M.Pages
             if (FirebaseConfig.IsDirectChat(_chatId))
             {
                 var p = ProfileCache.Get(_peerPin);
-                panel.Children.Add(new TextBlock { Text = "PIN: " + (string.IsNullOrEmpty(_peerPin) ? "-" : _peerPin), FontWeight = FontWeight.Bold });
+                panel.Children.Add(new TextBlock { Text = "PIN: " + (string.IsNullOrEmpty(_peerPin) ? "-" : _peerPin), FontWeight = FontWeights.Bold });
                 panel.Children.Add(new TextBlock { Text = "Status: " + (p?.Status ?? "Ada") });
                 if (!string.IsNullOrEmpty(p?.Bio))
                     panel.Children.Add(new TextBlock { Text = "Bio: " + p.Bio, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
@@ -102,7 +105,7 @@ namespace FynzBerryW10M.Pages
             else
             {
                 var g = ProfileCache.GetGroup(_chatId);
-                panel.Children.Add(new TextBlock { Text = "ID Grup: " + _chatId, FontSize = 11 });
+                panel.Children.Add(new TextBlock { Text = (_isChannel ? "ID Channel: " : "ID Grup: ") + _chatId, FontSize = 11 });
                 panel.Children.Add(new TextBlock { Text = g?.Description ?? "Grup FynzBerry", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
             }
 
@@ -328,7 +331,19 @@ namespace FynzBerryW10M.Pages
             _isLoading = true;
             try
             {
-                string raw = await RestClient.GetAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + ".json");
+                string raw = null;
+                if (_isChannel)
+                {
+                    raw = await RestClient.GetAsync(FirebaseConfig.URL_MAIN + "/channels/" + FirebaseConfig.EncodePath(_chatId) + "/posts.json");
+                    if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null")
+                        raw = await RestClient.GetAsync(FirebaseConfig.URL_MAIN + "/channels/" + FirebaseConfig.EncodePath(_chatId) + "/messages.json");
+                    if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "null")
+                        raw = await RestClient.GetAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + ".json");
+                }
+                else
+                {
+                    raw = await RestClient.GetAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + ".json");
+                }
                 if (!string.IsNullOrWhiteSpace(raw) && raw.Trim() != "null")
                 {
                     string sig = LocalCache.Signature(raw);
@@ -357,7 +372,7 @@ namespace FynzBerryW10M.Pages
                     string senderPin = GetStr(o, "senderPin", GetStr(o, "fromPin", ""));
                     string senderName = GetStr(o, "senderName", GetStr(o, "fromName", senderPin));
                     string msgType = GetStr(o, "type", "").ToLowerInvariant();
-                    string rawText = GetStr(o, "text", GetStr(o, "message", ""));
+                    string rawText = GetStr(o, "text", GetStr(o, "message", GetStr(o, "caption", GetStr(o, "content", GetStr(o, "body", "")))));
                     var pm = MediaHelper.Parse(o, rawText);
                     long ts = GetLong(o, "timestamp", 0);
 
@@ -369,6 +384,7 @@ namespace FynzBerryW10M.Pages
                         Text = pm.CleanText,
                         ImageUrl = pm.ImageUrl,
                         VideoUrl = pm.VideoUrl,
+                        AutoPlayVideo = SessionStore.AutoPlayFeedVideo,
                         ImageSource = MediaHelper.ToImageSource(pm.ImageUrl),
                         Timestamp = ts,
                         IsMine = senderPin.Equals(myPin, StringComparison.OrdinalIgnoreCase)

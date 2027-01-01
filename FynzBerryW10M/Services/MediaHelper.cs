@@ -26,6 +26,7 @@ namespace FynzBerryW10M.Services
         private static readonly Regex TagUrlRegex = new Regex(@"\[(FOTO|IMAGE|VIDEO|AUDIO|VOICE|FILE|STIKER|STICKER)\]\s*(https?://\S+)", RegexOptions.IgnoreCase);
         private static readonly Regex AnyTagRegex = new Regex(@"\[(FOTO|IMAGE|VIDEO|AUDIO|VOICE|FILE|STIKER|STICKER)\]", RegexOptions.IgnoreCase);
         private static readonly Regex GoogleUrlRegex = new Regex(@"https?://(?:drive\.google\.com|docs\.google\.com|lh3\.googleusercontent\.com)/\S+", RegexOptions.IgnoreCase);
+        private static readonly Regex DirectMediaUrlRegex = new Regex(@"https?://\S+\.(?:jpg|jpeg|png|webp|gif|mp4|webm|mov|mkv|mp3|m4a|ogg)(?:\?\S*)?", RegexOptions.IgnoreCase);
         private static readonly Regex DriveIdD = new Regex(@"/d/([a-zA-Z0-9_-]{10,})");
         private static readonly Regex DriveIdParam = new Regex(@"[?&]id=([a-zA-Z0-9_-]{10,})");
         private static readonly Regex DataUriRegex = new Regex(@"(?:\[FOTO\]\s*)?(data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)", RegexOptions.IgnoreCase);
@@ -37,7 +38,7 @@ namespace FynzBerryW10M.Services
         {
             try
             {
-                ImgClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Mobile; rv:10.0) FynzBerry/1.5");
+                ImgClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Mobile; rv:10.0) FynzBerry/1.6.0.7");
             }
             catch { }
         }
@@ -60,9 +61,9 @@ namespace FynzBerryW10M.Services
 
             if (obj != null)
             {
-                string img = FirstNonEmpty(obj, "imageUrl", "mediaUrl", "photoUrl", "media", "stickerUrl", "gifUrl");
-                string vid = FirstNonEmpty(obj, "videoUrl");
-                string aud = FirstNonEmpty(obj, "audioUrl");
+                string img = FirstNonEmpty(obj, "imageUrl", "mediaUrl", "photoUrl", "media", "stickerUrl", "gifUrl", "image", "photo", "gif", "sticker", "thumbnailUrl", "fileUrl", "downloadUrl", "attachmentUrl", "url", "media_url");
+                string vid = FirstNonEmpty(obj, "videoUrl", "video", "video_url");
+                string aud = FirstNonEmpty(obj, "audioUrl", "audio", "voiceUrl", "vnUrl");
                 string type = FirstNonEmpty(obj, "type", "mediaType").ToLowerInvariant();
 
                 if (!string.IsNullOrEmpty(vid)) pm.VideoUrl = vid;
@@ -117,6 +118,24 @@ namespace FynzBerryW10M.Services
                 {
                     if (IsVideoUrl(url)) pm.VideoUrl = url;
                     else pm.ImageUrl = url;
+                }
+                return "";
+            });
+
+            text = DirectMediaUrlRegex.Replace(text, m =>
+            {
+                string url = m.Value.Trim();
+                if (IsVideoUrl(url))
+                {
+                    if (string.IsNullOrEmpty(pm.VideoUrl)) pm.VideoUrl = url;
+                }
+                else if (IsAudioUrl(url))
+                {
+                    if (string.IsNullOrEmpty(pm.AudioUrl)) pm.AudioUrl = url;
+                }
+                else
+                {
+                    if (string.IsNullOrEmpty(pm.ImageUrl)) pm.ImageUrl = url;
                 }
                 return "";
             });
@@ -195,7 +214,6 @@ namespace FynzBerryW10M.Services
                 {
                     var bmp = new BitmapImage
                     {
-                        CreateOptions = BitmapCreateOptions.IgnoreImageCache,
                         UriSource = new Uri(url)
                     };
                     MemImages[url] = bmp;
