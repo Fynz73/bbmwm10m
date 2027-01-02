@@ -68,5 +68,15 @@ namespace FynzBerryW10M.Services
             }
             catch { return false; }
         }
+
+        public static async Task<bool> DeleteAsync(string url)
+        {
+            try
+            {
+                var resp = await Client.DeleteAsync(url);
+                return resp.IsSuccessStatusCode;
+            }
+            catch { return false; }
+        }
     }
 }

@@ -1,3 +1,11 @@
+## v1.6.0.91
+- **Hotfix Build** (`Screenshot_20270102-091216.jpg`):
+  - Menambahkan `RestClient.DeleteAsync(string url)` di `Services/RestClient.cs`.
+  - Menambahkan `AudioUrl`, `HasAudio`, dan `AudioSourceUri` langsung ke class `MessageItem` di `Models/Models.cs`.
+  - Mengganti `_isGroup` yang belum dideklarasikan di `ChatPage.xaml.cs` menjadi `FirebaseConfig.IsDirectChat(_chatId)`.
+- **Suara Ping & Notifikasi Sama dengan Aplikasi Utama**:
+  - `NotificationHelper.cs` sekarang memutar **`sound/ping.mp3`** (untuk PING/panggilan) dan **`sound/notif.mp3`** (untuk pesan biasa) dari server aset melalui `RemoteAssetHelper.ResolveUrl()`, sesuai `SoundHelper.kt` di aplikasi utama.
+
 ## v1.6.0.84
 - Menyempurnakan status **R / D / Titik Kuning / Titik Hitam**: menambahkan `deliveryStatus: "sent"` saat mengirim pesan, menandai `deliveredBy/{myPin}: true` + `readBy/{myPin}: true` (dan `deliveryStatus: "read"` pada DM) saat membuka chat, serta membaca status `read`/`seen`/`delivered` di `ComputeReceipt()`.
 - Menambahkan **Badge Count di Start Screen** (`BadgeUpdateManager.CreateBadgeUpdaterForApplication()`) yang otomatis bertambah saat pesan baru masuk dan berkurang/bersih saat chat dibuka.

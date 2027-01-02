@@ -108,6 +108,16 @@ namespace FynzBerryW10M.Models
         public string Text { get; set; }
         public string ImageUrl { get; set; }
         public string VideoUrl { get; set; }
+        public string AudioUrl { get; set; }
+        public Visibility HasAudio => !string.IsNullOrEmpty(AudioUrl) ? Visibility.Visible : Visibility.Collapsed;
+        public Uri AudioSourceUri
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(AudioUrl)) return null;
+                try { return new Uri(AudioUrl); } catch { return null; }
+            }
+        }
         public ImageSource ImageSource { get; set; }
         public Visibility HasImage => ImageSource != null ? Visibility.Visible : Visibility.Collapsed;
         public Visibility HasText => (!IsPoll && !string.IsNullOrWhiteSpace(Text)) ? Visibility.Visible : Visibility.Collapsed;

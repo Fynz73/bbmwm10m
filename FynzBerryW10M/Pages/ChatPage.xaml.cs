@@ -951,7 +951,7 @@ namespace FynzBerryW10M.Pages
                         string msgBase = FirebaseConfig.MessagesBaseUrl(_chatId) + "/" + FirebaseConfig.EncodePath(m.Id);
                         _ = RestClient.PutAsync(msgBase + "/readBy/" + FirebaseConfig.EncodePath(myPin) + ".json", "true");
                         _ = RestClient.PutAsync(msgBase + "/deliveredBy/" + FirebaseConfig.EncodePath(myPin) + ".json", "true");
-                        if (!_isGroup) _ = RestClient.PutAsync(msgBase + "/deliveryStatus.json", "\"read\"");
+                        if (FirebaseConfig.IsDirectChat(_chatId)) _ = RestClient.PutAsync(msgBase + "/deliveryStatus.json", "\"read\"");
                     }
                 }
             }

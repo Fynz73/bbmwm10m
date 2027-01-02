@@ -1,3 +1,5 @@
+using Windows.Media.Playback;
+using Windows.Media.Core;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -20,6 +22,7 @@ namespace FynzBerryW10M.Services
         private static readonly HashSet<string> _unreadChatIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static ThreadPoolTimer _bgTimer;
         private static bool _bgBusy;
+        private static MediaPlayer _soundPlayer;
 
         public static void UpdateStartTileBadge(int count)
         {
@@ -265,7 +268,22 @@ namespace FynzBerryW10M.Services
                     .Replace("'", "&apos;");
         }
 
-        public static void ShowToast(string title, string message)
+        public static void PlayCustomSound(string relAssetPath)
+        {
+            try
+            {
+                string url = RemoteAssetHelper.ResolveUrl(relAssetPath);
+                if (string.IsNullOrWhiteSpace(url)) return;
+                if (_soundPlayer == null)
+                    _soundPlayer = new MediaPlayer();
+                _soundPlayer.Pause();
+                _soundPlayer.Source = MediaSource.CreateFromUri(new Uri(url));
+                _soundPlayer.Play();
+            }
+            catch { }
+        }
+
+        public static void ShowToast(string title, string message, bool silent = false)
         {
             try
             {
@@ -279,6 +297,7 @@ namespace FynzBerryW10M.Services
                     "      <text>" + m + "</text>" +
                     "    </binding>" +
                     "  </visual>" +
+                    (silent ? "  <audio silent=\'true\'/>" : "") +
                     "</toast>";
                 var doc = new XmlDocument();
                 doc.LoadXml(xml);
@@ -294,15 +313,22 @@ namespace FynzBerryW10M.Services
         public static void ShowMessageNotif(string senderName, string text)
         {
             if ((text ?? "").Trim().ToUpperInvariant().StartsWith("PING"))
-                ShowToast("PING!!! dari " + senderName, "Ketuk untuk membalas segera!");
+            {
+                PlayCustomSound("sound/ping.mp3");
+                ShowToast("PING!!! dari " + senderName, "Ketuk untuk membalas segera!", true);
+            }
             else
-                ShowToast(senderName, text);
+            {
+                PlayCustomSound("sound/notif.mp3");
+                ShowToast(senderName, text, true);
+            }
         }
 
         public static void ShowCallNotif(string callerName, string callType)
         {
             string label = (callType ?? "").ToLowerInvariant().Contains("video") ? "Panggilan Video Masuk" : "Panggilan Suara Masuk";
-            ShowToast(label, "Dari " + callerName);
+            PlayCustomSound("sound/ping.mp3");
+            ShowToast(label, "Dari " + callerName, true);
         }
     }
 }
