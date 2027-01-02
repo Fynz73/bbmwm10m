@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Net.Http;
+using Windows.Storage.Pickers;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -229,22 +232,38 @@ namespace FynzBerryW10M.Pages
         private async void MenuBackground_Click(object sender, RoutedEventArgs e) =>
             await new ContentDialog { Title = "Chat Background", Content = new TextBlock { Text = "Pengaturan wallpaper obrolan segera hadir di W10M." }, SecondaryButtonText = "Tutup" }.ShowAsync();
 
-        private async void ChatVideo_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+        private async void PlayVnBtn_Click(object sender, RoutedEventArgs e)
         {
-            var me = sender as MediaElement;
-            var videoUri = me?.Source;
-            if (videoUri != null)
+            string url = (sender as Button)?.Tag as string;
+            if (string.IsNullOrWhiteSpace(url)) return;
+            try
             {
-                var res = await new ContentDialog
-                {
-                    Title = "Video tidak dapat diputar langsung",
-                    Content = new TextBlock { Text = "Format video tidak didukung pemutar bawaan W10M. Tekan Buka Video untuk memutar di pemutar eksternal.", TextWrapping = TextWrapping.Wrap },
-                    PrimaryButtonText = "Buka Video",
-                    SecondaryButtonText = "Tutup"
-                }.ShowAsync();
-                if (res == ContentDialogResult.Primary)
-                    await Launcher.LaunchUriAsync(videoUri);
+                string playUrl = MediaHelper.NormalizeVideoUrl(url);
+                VnPlayer.Stop();
+                VnPlayer.Source = new Uri(playUrl);
+                VnPlayer.Play();
             }
+            catch
+            {
+                try { await Launcher.LaunchUriAsync(new Uri(MediaHelper.NormalizeVideoUrl(url))); } catch { }
+            }
+        }
+
+        private async void VnPlayer_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+        {
+            try
+            {
+                var uri = (sender as MediaElement)?.Source;
+                if (uri != null) await Launcher.LaunchUriAsync(uri);
+            }
+            catch { }
+        }
+
+        private void ChatVideo_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+        {
+            // Tombol "Buka / Putar Video" sudah selalu tampil di bawah video sebagai fallback eksternal
+            var me = sender as MediaElement;
+            if (me != null) me.Visibility = Visibility.Collapsed;
         }
 
         private async void HeaderProfile_Click(object sender, RoutedEventArgs e)
@@ -378,26 +397,177 @@ namespace FynzBerryW10M.Pages
             await dlg.ShowAsync();
         }
 
-        private async void ShowBubbleOptions(MessageItem msg)
+        private async void ChatImage_Tapped(object sender, TappedRoutedEventArgs e)
         {
+            e.Handled = true;
+            var msg = (sender as FrameworkElement)?.Tag as MessageItem;
+            if (msg == null || msg.ImageSource == null) return;
+            await ShowImageViewerAsync(msg);
+        }
+
+        private async Task ShowImageViewerAsync(MessageItem msg)
+        {
+            var zoomBox = new ScrollViewer
+            {
+                ZoomMode = ZoomMode.Enabled,
+                MinZoomFactor = 1.0f,
+                MaxZoomFactor = 4.0f,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                MaxHeight = 420,
+                Content = new Image { Source = msg.ImageSource, Stretch = Stretch.Uniform }
+            };
             var dlg = new ContentDialog
             {
-                Title = "Opsi Pesan",
-                Content = new TextBlock { Text = string.IsNullOrEmpty(msg.Text) ? "Media / Polling" : msg.Text, TextWrapping = TextWrapping.Wrap, MaxLines = 3 },
-                PrimaryButtonText = "Balas",
-                SecondaryButtonText = "Salin"
+                Title = string.IsNullOrWhiteSpace(msg.SenderName) ? "Lihat Gambar" : msg.SenderName,
+                Content = zoomBox,
+                PrimaryButtonText = "Unduh",
+                SecondaryButtonText = "Tutup"
             };
             var res = await dlg.ShowAsync();
-            if (res == ContentDialogResult.Primary)
+            if (res == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(msg.ImageUrl))
             {
-                StartReply(msg);
+                await DownloadImageAsync(msg.ImageUrl);
             }
-            else if (res == ContentDialogResult.Secondary && !string.IsNullOrEmpty(msg.Text))
+        }
+
+        private async Task DownloadImageAsync(string url)
+        {
+            try
+            {
+                byte[] bytes;
+                string ext = ".jpg";
+                if (url.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+                {
+                    int comma = url.IndexOf(',');
+                    if (comma < 0) return;
+                    if (url.IndexOf("png", StringComparison.OrdinalIgnoreCase) < comma) ext = ".png";
+                    else if (url.IndexOf("gif", StringComparison.OrdinalIgnoreCase) < comma) ext = ".gif";
+                    bytes = Convert.FromBase64String(url.Substring(comma + 1));
+                }
+                else
+                {
+                    using (var hc = new HttpClient { Timeout = TimeSpan.FromSeconds(25) })
+                    {
+                        bytes = await hc.GetByteArrayAsync(url);
+                    }
+                    if (url.ToLowerInvariant().Contains(".png")) ext = ".png";
+                    else if (url.ToLowerInvariant().Contains(".gif")) ext = ".gif";
+                }
+
+                var picker = new FileSavePicker
+                {
+                    SuggestedStartLocation = PickerLocationId.PicturesLibrary,
+                    SuggestedFileName = "FynzBerry_" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                };
+                picker.FileTypeChoices.Add("Gambar", new System.Collections.Generic.List<string> { ext });
+                var file = await picker.PickSaveFileAsync();
+                if (file != null)
+                {
+                    await FileIO.WriteBytesAsync(file, bytes);
+                    await new ContentDialog { Title = "Tersimpan", Content = new TextBlock { Text = "Gambar berhasil disimpan: " + file.Name }, CloseButtonText = "OK" }.ShowAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                await new ContentDialog { Title = "Gagal Mengunduh", Content = new TextBlock { Text = ex.Message, TextWrapping = TextWrapping.Wrap }, CloseButtonText = "OK" }.ShowAsync();
+            }
+        }
+
+        private async void ShowBubbleOptions(MessageItem msg)
+        {
+            ContentDialog dlg = null;
+            var stack = new StackPanel();
+            Action<string, Action> AddOpt = (label, action) =>
+            {
+                var btn = new Button
+                {
+                    Content = label,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    HorizontalContentAlignment = HorizontalAlignment.Left,
+                    Background = new SolidColorBrush(Color.FromArgb(255, 22, 31, 38)),
+                    Foreground = new SolidColorBrush(Colors.White),
+                    Padding = new Thickness(12, 10, 12, 10),
+                    Margin = new Thickness(0, 0, 0, 6)
+                };
+                btn.Click += (s, a) => { dlg?.Hide(); action(); };
+                stack.Children.Add(btn);
+            };
+
+            AddOpt("↩ Balas Pesan", () => StartReply(msg));
+            if (!string.IsNullOrWhiteSpace(msg.Text))
+            {
+                AddOpt("📋 Salin Teks", () =>
+                {
+                    var dp = new DataPackage();
+                    dp.SetText(msg.Text);
+                    Clipboard.SetContent(dp);
+                });
+            }
+            AddOpt("😀 Beri Reaksi", () => ShowQuickReaction(msg));
+            if (msg.ImageSource != null)
+                AddOpt("🔍 Lihat / Unduh Gambar", async () => await ShowImageViewerAsync(msg));
+            if (!string.IsNullOrWhiteSpace(msg.AudioUrl))
+                AddOpt("▶ Putar Voice Note (VN)", async () => { try { await Launcher.LaunchUriAsync(new Uri(MediaHelper.NormalizeVideoUrl(msg.AudioUrl))); } catch { } });
+            if (!string.IsNullOrWhiteSpace(msg.VideoUrl))
+                AddOpt("▶ Putar Video", async () => { try { await Launcher.LaunchUriAsync(new Uri(msg.VideoUrl)); } catch { } });
+            AddOpt("↗ Teruskan (Salin Kutipan)", () =>
             {
                 var dp = new DataPackage();
-                dp.SetText(msg.Text);
+                string txt = !string.IsNullOrWhiteSpace(msg.Text) ? msg.Text : (!string.IsNullOrWhiteSpace(msg.ImageUrl) ? msg.ImageUrl : msg.VideoUrl);
+                dp.SetText("Diteruskan dari " + msg.SenderName + ": " + txt);
                 Clipboard.SetContent(dp);
+            });
+            AddOpt("⭐ Tandai Bintang", async () =>
+            {
+                var settings = Windows.Storage.ApplicationData.Current.LocalSettings;
+                string prev = (settings.Values["starred_msgs"] as string) ?? "";
+                string entry = msg.SenderName + ": " + (string.IsNullOrWhiteSpace(msg.Text) ? "Media" : msg.Text);
+                settings.Values["starred_msgs"] = string.IsNullOrEmpty(prev) ? entry : (prev + "\n---\n" + entry);
+                await new ContentDialog { Title = "Pesan Berbintang", Content = new TextBlock { Text = "Pesan disimpan ke daftar berbintang." }, CloseButtonText = "OK" }.ShowAsync();
+            });
+            if (msg.IsMine && !string.IsNullOrWhiteSpace(msg.Id))
+            {
+                if (!msg.IsPoll && !string.IsNullOrWhiteSpace(msg.Text))
+                {
+                    AddOpt("✏ Edit Pesan", async () =>
+                    {
+                        var editBox = new TextBox { Text = msg.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 80 };
+                        var ed = await new ContentDialog { Title = "Edit Pesan", Content = editBox, PrimaryButtonText = "Simpan", SecondaryButtonText = "Batal" }.ShowAsync();
+                        if (ed == ContentDialogResult.Primary)
+                        {
+                            string nt = (editBox.Text ?? "").Trim();
+                            if (!string.IsNullOrEmpty(nt))
+                            {
+                                var patch = new JsonObject();
+                                patch.SetNamedValue("text", JsonValue.CreateStringValue(nt));
+                                patch.SetNamedValue("edited", JsonValue.CreateBooleanValue(true));
+                                await RestClient.PatchAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + "/" + FirebaseConfig.EncodePath(msg.Id) + ".json", patch.Stringify());
+                                _lastSignature = "";
+                                await LoadMessagesAsync();
+                            }
+                        }
+                    });
+                }
+                AddOpt("🗑 Hapus Pesan", async () =>
+                {
+                    var cd = await new ContentDialog { Title = "Hapus Pesan?", Content = new TextBlock { Text = "Pesan ini akan dihapus dari obrolan." }, PrimaryButtonText = "Hapus", SecondaryButtonText = "Batal" }.ShowAsync();
+                    if (cd == ContentDialogResult.Primary)
+                    {
+                        await RestClient.DeleteAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + "/" + FirebaseConfig.EncodePath(msg.Id) + ".json");
+                        _lastSignature = "";
+                        await LoadMessagesAsync();
+                    }
+                });
             }
+
+            dlg = new ContentDialog
+            {
+                Title = "Opsi Pesan",
+                Content = new ScrollViewer { MaxHeight = 360, Content = stack },
+                SecondaryButtonText = "Tutup"
+            };
+            await dlg.ShowAsync();
         }
 
         private void ToggleEmojiBtn_Click(object sender, RoutedEventArgs e)
@@ -482,6 +652,7 @@ namespace FynzBerryW10M.Pages
             else if (kind == "gif") payload.SetNamedValue("gifUrl", JsonValue.CreateStringValue(url));
             else payload.SetNamedValue("imageUrl", JsonValue.CreateStringValue(url));
             payload.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
+            payload.SetNamedValue("deliveryStatus", JsonValue.CreateStringValue("sent"));
 
             string postUrl = _isChannel
                 ? (FirebaseConfig.URL_MAIN + "/channel_posts/" + FirebaseConfig.EncodePath(_chatId) + ".json")
@@ -555,6 +726,7 @@ namespace FynzBerryW10M.Pages
                 payload.SetNamedValue("type", JsonValue.CreateStringValue("poll"));
                 payload.SetNamedValue("poll", pollObj);
                 payload.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
+            payload.SetNamedValue("deliveryStatus", JsonValue.CreateStringValue("sent"));
 
                 NotificationHelper.MarkSelfSent(_chatId, now);
                 await RestClient.PostAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + ".json", payload.Stringify());
@@ -683,6 +855,7 @@ namespace FynzBerryW10M.Pages
                         Text = pm.CleanText,
                         ImageUrl = pm.ImageUrl,
                         VideoUrl = pm.VideoUrl,
+                        AudioUrl = pm.AudioUrl,
                         AutoPlayVideo = SessionStore.AutoPlayFeedVideo,
                         ImageSource = MediaHelper.ToImageSource(pm.ImageUrl),
                         Timestamp = ts,
@@ -767,7 +940,7 @@ namespace FynzBerryW10M.Pages
                 }
 
                 var sorted = parsed.OrderBy(m => m.Timestamp).ToList();
-                var ordered = sorted.Skip(Math.Max(0, sorted.Count - 80)).ToList();
+                var ordered = sorted.Skip(Math.Max(0, sorted.Count - 300)).ToList();
                 _messages.Clear();
                 foreach (var m in ordered) _messages.Add(m);
                 ScrollToBottom();
@@ -775,7 +948,10 @@ namespace FynzBerryW10M.Pages
                 {
                     foreach (var m in ordered.Where(x => !x.IsMine).Reverse().Take(5))
                     {
-                        _ = RestClient.PutAsync(FirebaseConfig.MessagesBaseUrl(_chatId) + "/" + FirebaseConfig.EncodePath(m.Id) + "/readBy/" + FirebaseConfig.EncodePath(myPin) + ".json", "true");
+                        string msgBase = FirebaseConfig.MessagesBaseUrl(_chatId) + "/" + FirebaseConfig.EncodePath(m.Id);
+                        _ = RestClient.PutAsync(msgBase + "/readBy/" + FirebaseConfig.EncodePath(myPin) + ".json", "true");
+                        _ = RestClient.PutAsync(msgBase + "/deliveredBy/" + FirebaseConfig.EncodePath(myPin) + ".json", "true");
+                        if (!_isGroup) _ = RestClient.PutAsync(msgBase + "/deliveryStatus.json", "\"read\"");
                     }
                 }
             }
@@ -830,6 +1006,7 @@ namespace FynzBerryW10M.Pages
             payload.SetNamedValue("senderName", JsonValue.CreateStringValue(SessionStore.Name));
             payload.SetNamedValue("text", JsonValue.CreateStringValue(text));
             payload.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
+            payload.SetNamedValue("deliveryStatus", JsonValue.CreateStringValue("sent"));
             payload.SetNamedValue("type", JsonValue.CreateStringValue(text.ToUpperInvariant().StartsWith("PING") ? "ping" : "text"));
             if (!string.IsNullOrEmpty(rt))
             {
@@ -936,6 +1113,12 @@ namespace FynzBerryW10M.Pages
                 }
             }
             if (readByOther) return "read";
+            if (o.ContainsKey("deliveryStatus") && o["deliveryStatus"].ValueType == JsonValueType.String)
+            {
+                string ds = o.GetNamedString("deliveryStatus").Trim().ToLowerInvariant();
+                if (ds == "read" || ds == "seen") return "read";
+                if (ds == "delivered") return "delivered";
+            }
             string st = GetStr(o, "status", "").ToLowerInvariant();
             if (st == "read") return "read";
             if (st == "delivered") return "delivered";

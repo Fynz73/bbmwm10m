@@ -1,3 +1,15 @@
+## v1.6.0.84
+- Menyempurnakan status **R / D / Titik Kuning / Titik Hitam**: menambahkan `deliveryStatus: "sent"` saat mengirim pesan, menandai `deliveredBy/{myPin}: true` + `readBy/{myPin}: true` (dan `deliveryStatus: "read"` pada DM) saat membuka chat, serta membaca status `read`/`seen`/`delivered` di `ComputeReceipt()`.
+- Menambahkan **Badge Count di Start Screen** (`BadgeUpdateManager.CreateBadgeUpdaterForApplication()`) yang otomatis bertambah saat pesan baru masuk dan berkurang/bersih saat chat dibuka.
+- Menambahkan tombol **▶ Putar Voice Note (VN)** inline di bubble chat (`VnPlayer` `MediaElement` + fallback pemutar eksternal).
+
+## v1.6.0.77
+- Memperbaiki **force close** saat membuka halaman Buat Story/Status (`StatusPostPage`), **BBM Shop** (`ShopPage`), dan dialog API **FynzAI** dengan menghapus seluruh atribut `StackPanel.Spacing` (tidak didukung pada Windows 10 Mobile build 14393/15254).
+- Menambahkan tombol fallback **▶ Buka / Putar Video** yang selalu tersedia di bawah video chat dan mencegah dialog error berulang saat `MediaFailed`.
+- Menaikkan batas pesan chat yang dimuat dari **80** menjadi **300** pesan terbaru agar riwayat obrolan terbaca lebih lengkap.
+- Menambahkan **Image Viewer Zoom + Unduh** (`FileSavePicker`) saat mengetuk gambar di dalam chat.
+- Memperluas menu **Opsi Pesan** (Balas, Salin Teks, Beri Reaksi, Lihat/Unduh Gambar, Putar Video, Teruskan, Tandai Bintang, Edit Pesan, dan Hapus Pesan).
+
 ## v1.6.0.70
 - Memperbaiki upload Voice Note (VN) di `MediaUploadHelper.cs` agar menggunakan field `"base64"` dan membaca `"fileId"` sesuai `DriveBridgeClient.kt` serta menghapus fallback `data:audio/...;base64,...` agar kode base64 tidak pernah muncul di chat.
 - Menambahkan parsing & penyembunyian `data:audio/...;base64,...` di `MediaHelper.cs` untuk pesan VN lama.

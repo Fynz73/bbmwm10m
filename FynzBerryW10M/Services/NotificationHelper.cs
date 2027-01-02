@@ -16,8 +16,58 @@ namespace FynzBerryW10M.Services
         private static readonly object _lock = new object();
         private static readonly Dictionary<string, long> _selfSentTs = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> _notifiedCallIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, long> _lastReadTs = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> _unreadChatIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static ThreadPoolTimer _bgTimer;
         private static bool _bgBusy;
+
+        public static void UpdateStartTileBadge(int count)
+        {
+            try
+            {
+                var updater = BadgeUpdateManager.CreateBadgeUpdaterForApplication();
+                if (count <= 0)
+                {
+                    updater.Clear();
+                    return;
+                }
+                string xml = "<badge value='" + count + "'/>";
+                var doc = new XmlDocument();
+                doc.LoadXml(xml);
+                updater.Update(new BadgeNotification(doc));
+            }
+            catch { }
+        }
+
+        public static void MarkChatRead(string chatId, long ts)
+        {
+            if (string.IsNullOrEmpty(chatId)) return;
+            int unreadCount;
+            lock (_lock)
+            {
+                _lastReadTs[chatId] = ts;
+                _unreadChatIds.Remove(chatId);
+                unreadCount = _unreadChatIds.Count;
+            }
+            UpdateStartTileBadge(unreadCount);
+        }
+
+        public static void RecordUnreadChat(string chatId, long msgTs, string senderPin)
+        {
+            if (string.IsNullOrEmpty(chatId)) return;
+            string myPin = SessionStore.Pin ?? "";
+            if (!string.IsNullOrEmpty(senderPin) && senderPin.Equals(myPin, StringComparison.OrdinalIgnoreCase)) return;
+            if (!string.IsNullOrEmpty(ActiveChatId) && ActiveChatId.Equals(chatId, StringComparison.OrdinalIgnoreCase)) return;
+            if (IsSelfSent(chatId, msgTs)) return;
+            int unreadCount;
+            lock (_lock)
+            {
+                if (_lastReadTs.TryGetValue(chatId, out long readTs) && msgTs <= readTs) return;
+                _unreadChatIds.Add(chatId);
+                unreadCount = _unreadChatIds.Count;
+            }
+            UpdateStartTileBadge(unreadCount);
+        }
 
         public static void MarkSelfSent(string chatId, long timestamp)
         {
@@ -180,6 +230,7 @@ namespace FynzBerryW10M.Services
                         }
                         if (!suppress)
                         {
+                            RecordUnreadChat(topId, topTs, topSender);
                             ShowMessageNotif(topTitle, topMsg);
                         }
                     }

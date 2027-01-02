@@ -404,6 +404,7 @@ namespace FynzBerryW10M.Pages
                     if (!suppress && string.IsNullOrEmpty(topSender))
                         suppress = await NotificationHelper.IsLatestMessageFromMeAsync(top.ChatId);
                     if (!suppress)
+                        NotificationHelper.RecordUnreadChat(top.ChatId, top.Timestamp, topSender);
                         NotificationHelper.ShowMessageNotif(top.Title, top.LastMessage);
                 }
                 if (top.Timestamp > _lastNotifChatTs) _lastNotifChatTs = top.Timestamp;

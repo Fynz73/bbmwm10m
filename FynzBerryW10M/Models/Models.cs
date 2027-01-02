@@ -39,6 +39,16 @@ namespace FynzBerryW10M.Models
         public string Caption { get; set; }
         public string ImageUrl { get; set; }
         public string VideoUrl { get; set; }
+        public string AudioUrl { get; set; }
+        public Visibility HasAudio => !string.IsNullOrEmpty(AudioUrl) ? Visibility.Visible : Visibility.Collapsed;
+        public Uri AudioSourceUri
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(AudioUrl)) return null;
+                try { return new Uri(AudioUrl); } catch { return null; }
+            }
+        }
         public Brush CardBackground { get; set; }
         public long Timestamp { get; set; }
         public string TimeText
@@ -151,6 +161,7 @@ namespace FynzBerryW10M.Models
             get
             {
                 if (ReceiptStatus == "sent") return new SolidColorBrush(Color.FromArgb(255, 15, 23, 42));
+                if (ReceiptStatus == "pending") return new SolidColorBrush(Color.FromArgb(255, 226, 232, 240));
                 return new SolidColorBrush(Colors.White);
             }
         }

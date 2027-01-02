@@ -55,7 +55,6 @@ namespace FynzBerryW10M.Pages
                 Title = "Pengaturan Gemini API",
                 Content = new StackPanel
                 {
-                    Spacing = 8,
                     Children =
                     {
                         new TextBlock

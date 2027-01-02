@@ -74,9 +74,9 @@
                     </Image.RenderTransform>
                 </Image>
 
-                <MediaElement x:Name="PreviewVideo" Grid.Row="0" AutoPlay="True" AreTransportControlsEnabled="True" Stretch="Uniform" Visibility="Collapsed" />
+                <MediaElement x:Name="PreviewVideo" Grid.Row="0" AutoPlay="False" AreTransportControlsEnabled="True" Stretch="Uniform" Visibility="Collapsed" />
 
-                <StackPanel x:Name="PreviewAudioPanel" Grid.Row="0" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" Spacing="10">
+                <StackPanel x:Name="PreviewAudioPanel" Grid.Row="0" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
                     <Border Width="76" Height="76" CornerRadius="38" Background="#16A34A" HorizontalAlignment="Center">
                         <Viewbox Width="34" Height="34">
                             <Path Data="M12,14 C13.66,14 15,12.66 15,11 V5 C15,3.34 13.66,2 12,2 C10.34,2 9,3.34 9,5 V11 C9,12.66 10.34,14 12,14 Z M17,11 C17,13.76 14.76,16 12,16 C9.24,16 7,13.76 7,11 H5 C5,14.53 7.61,17.43 11,17.92 V21 H13 V17.92 C16.39,17.43 19,14.53 19,11 H17 Z" Fill="White" />
@@ -99,7 +99,7 @@
                          TextWrapping="Wrap" />
 
                 <!-- Rotate & Flip buttons (matching 72177.jpg) -->
-                <StackPanel Grid.Row="2" x:Name="ImageEditBar" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10" Margin="0,0,0,10" Visibility="Collapsed">
+                <StackPanel Grid.Row="2" x:Name="ImageEditBar" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,10" Visibility="Collapsed">
                     <Border Background="#2A2E33" CornerRadius="20">
                         <Button Background="Transparent" BorderThickness="0" Foreground="White" FontSize="12.5" FontWeight="SemiBold" Padding="14,8" Click="RotateBtn_Click" Content="↻ Putar 90°" />
                     </Border>
@@ -111,7 +111,7 @@
 
             <!-- Upload Overlay -->
             <Border x:Name="UploadingOverlay" Visibility="Collapsed" Background="#99000000" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                     <ProgressRing IsActive="True" Width="38" Height="38" Foreground="#22C55E" />
                     <TextBlock x:Name="UploadingText" Text="Mengunggah..." FontSize="14" Foreground="White" FontWeight="SemiBold" />
                 </StackPanel>
@@ -125,7 +125,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Border Background="#33FFFFFF" BorderBrush="#44FFFFFF" BorderThickness="1" CornerRadius="20">
                     <Button Background="Transparent" BorderThickness="0" Foreground="White" FontSize="12" FontWeight="SemiBold" Padding="12,8" Click="PickPhoto_Click" Content="Foto" />
                 </Border>

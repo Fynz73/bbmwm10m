@@ -35,7 +35,7 @@
         </Grid>
 
         <!-- Claim & Referral Cards -->
-        <StackPanel Grid.Row="1" Padding="10,10,10,4" Spacing="8">
+        <StackPanel Grid.Row="1" Padding="10,10,10,4">
             <Border Background="#161F26" BorderBrush="#26333D" BorderThickness="1" CornerRadius="12" Padding="12,10">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -111,7 +111,7 @@
                             <DataTemplate>
                                 <Border Width="162" Background="#161F26" BorderBrush="#26333D" BorderThickness="1" CornerRadius="12" Padding="10" Margin="4">
                                     <StackPanel>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,8" Spacing="6">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,8">
                                             <Border Width="28" Height="22" CornerRadius="7" Background="{Binding InBrush}" />
                                             <Border Width="28" Height="22" CornerRadius="7" Background="{Binding OutBrush}" />
                                         </StackPanel>
@@ -158,7 +158,7 @@
             <!-- 4. STIKER -->
             <PivotItem Header="Stiker" Margin="0">
                 <ScrollViewer Padding="10,8">
-                    <StackPanel Spacing="10">
+                    <StackPanel>
                         <Border Background="#161F26" BorderBrush="#26333D" BorderThickness="1" CornerRadius="12" Padding="14">
                             <StackPanel>
                                 <TextBlock Text="Sticker Shop • Coming Soon" FontSize="14" FontWeight="Bold" Foreground="#1E88E5" />
@@ -194,9 +194,9 @@
             <!-- 5. FITUR -->
             <PivotItem Header="Fitur" Margin="0">
                 <ScrollViewer Padding="10,8">
-                    <StackPanel Spacing="10">
+                    <StackPanel>
                         <Border Background="#161F26" BorderBrush="#26333D" BorderThickness="1" CornerRadius="12" Padding="14">
-                            <StackPanel Spacing="6">
+                            <StackPanel>
                                 <TextBlock Text="Ganti PIN BBM Custom" FontSize="14" FontWeight="Bold" Foreground="White" />
                                 <TextBlock x:Name="PinFeatureDesc" Text="PIN saat ini: -" FontSize="11" Foreground="#CBD5E1" TextWrapping="Wrap" />
                                 <Border Background="#0D5BB5" CornerRadius="8" Margin="0,4,0,0">
@@ -205,7 +205,7 @@
                             </StackPanel>
                         </Border>
                         <Border Background="#161F26" BorderBrush="#26333D" BorderThickness="1" CornerRadius="12" Padding="14">
-                            <StackPanel Spacing="6">
+                            <StackPanel>
                                 <TextBlock Text="Foto Profil GIF (Animasi)" FontSize="14" FontWeight="Bold" Foreground="White" />
                                 <TextBlock Text="Pasang foto profil GIF bergerak yang tersinkron ke seluruh perangkat." FontSize="11" Foreground="#CBD5E1" TextWrapping="Wrap" />
                                 <Border Background="#111A22" BorderBrush="#1E3A5F" BorderThickness="1" CornerRadius="8" Margin="0,4,0,0">
@@ -214,7 +214,7 @@
                             </StackPanel>
                         </Border>
                         <Border Background="#161F26" BorderBrush="#26333D" BorderThickness="1" CornerRadius="12" Padding="14">
-                            <StackPanel Spacing="6">
+                            <StackPanel>
                                 <TextBlock Text="Banner Foto Profil Custom" FontSize="14" FontWeight="Bold" Foreground="White" />
                                 <TextBlock Text="Ganti gambar latar belakang foto profil Anda." FontSize="11" Foreground="#CBD5E1" TextWrapping="Wrap" />
                                 <Border Background="#111A22" BorderBrush="#1E3A5F" BorderThickness="1" CornerRadius="8" Margin="0,4,0,0">
@@ -223,7 +223,7 @@
                             </StackPanel>
                         </Border>
                         <Border Background="#161F26" BorderBrush="#26333D" BorderThickness="1" CornerRadius="12" Padding="14">
-                            <StackPanel Spacing="6">
+                            <StackPanel>
                                 <TextBlock Text="Custom Sticker" FontSize="14" FontWeight="Bold" Foreground="White" />
                                 <TextBlock Text="Unggah stiker pribadi dari galeri melalui FynzBerry Station." FontSize="11" Foreground="#CBD5E1" TextWrapping="Wrap" />
                                 <Border Background="#111A22" BorderBrush="#1E3A5F" BorderThickness="1" CornerRadius="8" Margin="0,4,0,0">
