@@ -1,3 +1,13 @@
+## v1.6.0.70
+- Memperbaiki upload Voice Note (VN) di `MediaUploadHelper.cs` agar menggunakan field `"base64"` dan membaca `"fileId"` sesuai `DriveBridgeClient.kt` serta menghapus fallback `data:audio/...;base64,...` agar kode base64 tidak pernah muncul di chat.
+- Menambahkan parsing & penyembunyian `data:audio/...;base64,...` di `MediaHelper.cs` untuk pesan VN lama.
+- Menambahkan halaman **StatusPostPage** fullscreen untuk buat **Story** & **Feed** (latar warna, tombol `Warna`, `Foto`, `Video`, `Suara`, tombol kirim hijau) lengkap dengan pratinjau sebelum posting (`Putar 90°`, `Balik`, `Tambahkan caption...`, dan tombol hapus media merah).
+
+## v1.6.0.63
+- Memperbaiki upload media pada **Story/Status** dan **Feed** agar selalu menyertakan tag `[FOTO] <url>`, `[VIDEO] <url>`, atau `[AUDIO] <url>` di dalam field `caption` / `content` sesuai format `StatusPostActivity.kt` di aplikasi utama (plus `timeText` dan `deviceName`).
+- Memperbaiki resolusi tag `[asset:...]` (emoji/sticker/gif) agar memakai `RemoteAssetHelper.ResolveUrl()` dari manifest server aset.
+- Memfilter tab **Grup** dan daftar chat grup agar hanya menampilkan grup yang memiliki PIN pengguna di daftar `members`/`participants`/`admins`/`ownerPin`.
+
 ## v1.6.0.56
 - Memperkecil proporsi logo aplikasi dengan padding transparan yang lebih rapi pada `Square44x44Logo.png`, `StoreLogo.png`, `Square150x150Logo.png`, `SplashScreen.png`, serta ukuran ikon header di `MainPage.xaml` dan `LoginPage.xaml`.
 

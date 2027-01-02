@@ -325,11 +325,16 @@ namespace FynzBerryW10M.Pages
                     var o = kv.Value.GetObject();
                     string cid = kv.Key;
                     bool isGroup = !FirebaseConfig.IsDirectChat(cid);
-                    bool belongs = cid.ToUpperInvariant().Contains(myPin);
+                    bool belongs = !isGroup && cid.ToUpperInvariant().Contains(myPin);
                     if (!belongs && o.ContainsKey("members") && o["members"].ValueType == JsonValueType.Object)
                         belongs = o.GetNamedObject("members").ContainsKey(myPin);
                     if (!belongs && o.ContainsKey("participants") && o["participants"].ValueType == JsonValueType.Object)
                         belongs = o.GetNamedObject("participants").ContainsKey(myPin);
+                    if (!belongs && isGroup)
+                    {
+                        var cg = ProfileCache.GetGroup(cid);
+                        if (cg != null && cg.HasMember(myPin)) belongs = true;
+                    }
                     if (!belongs) continue;
 
                     string title = GetStr(o, "title", GetStr(o, "name", cid));
@@ -623,8 +628,10 @@ namespace FynzBerryW10M.Pages
         private void RenderGroupsAndChannels(string rawCh)
         {
             var groups = new List<GroupChannelItem>();
+            string myPinGrp = SessionStore.Pin;
             foreach (var g in ProfileCache.AllGroups)
             {
+                if (!g.HasMember(myPinGrp)) continue;
                 groups.Add(new GroupChannelItem
                 {
                     Id = g.GroupId,
@@ -663,104 +670,14 @@ namespace FynzBerryW10M.Pages
             ChannelsList.ItemsSource = channels;
         }
 
-        private async void CreateFeedBtn_Click(object sender, RoutedEventArgs e)
+        private void CreateFeedBtn_Click(object sender, RoutedEventArgs e)
         {
-            string uploadedUrl = "";
-            string uploadedMime = "";
-            var panel = new StackPanel();
-            var input = new TextBox { PlaceholderText = "Apa yang kamu pikirkan?", AcceptsReturn = true, Height = 90, Margin = new Thickness(0, 0, 0, 8) };
-            var mediaStatus = new TextBlock { Text = "Belum ada media dipilih", FontSize = 11.5, Foreground = new SolidColorBrush(Colors.Gray), Margin = new Thickness(0, 4, 0, 0) };
-            var pickBtn = new Button { Content = "Pilih Foto / Video", HorizontalAlignment = HorizontalAlignment.Stretch };
-            pickBtn.Click += async (s, args) =>
-            {
-                var file = await MediaUploadHelper.PickMediaAsync();
-                if (file == null) return;
-                mediaStatus.Text = "Mengunggah " + file.Name + "...";
-                var res = await MediaUploadHelper.UploadFileAsync(file, "feed_" + SessionStore.Pin);
-                if (res.Ok) { uploadedUrl = res.Url; uploadedMime = res.MimeType; mediaStatus.Text = "Terunggah: " + file.Name; }
-                else { mediaStatus.Text = res.Error; }
-            };
-            panel.Children.Add(input);
-            panel.Children.Add(pickBtn);
-            panel.Children.Add(mediaStatus);
-
-            var dlg = new ContentDialog { Title = "Buat Status Baru", Content = panel, PrimaryButtonText = "Posting", SecondaryButtonText = "Batal" };
-            if (await dlg.ShowAsync() == ContentDialogResult.Primary)
-            {
-                string txt = (input.Text ?? "").Trim();
-                if (string.IsNullOrEmpty(txt) && string.IsNullOrEmpty(uploadedUrl)) return;
-                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                var payload = new JsonObject();
-                payload.SetNamedValue("authorPin", JsonValue.CreateStringValue(SessionStore.Pin));
-                payload.SetNamedValue("authorName", JsonValue.CreateStringValue(SessionStore.Name));
-                payload.SetNamedValue("content", JsonValue.CreateStringValue(txt));
-                payload.SetNamedValue("text", JsonValue.CreateStringValue(txt));
-                if (!string.IsNullOrEmpty(uploadedUrl))
-                {
-                    if (uploadedMime.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
-                        payload.SetNamedValue("videoUrl", JsonValue.CreateStringValue(uploadedUrl));
-                    else
-                        payload.SetNamedValue("imageUrl", JsonValue.CreateStringValue(uploadedUrl));
-                }
-                payload.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
-                payload.SetNamedValue("likes", JsonValue.CreateNumberValue(0));
-                payload.SetNamedValue("comments", JsonValue.CreateNumberValue(0));
-                await RestClient.PostAsync(FirebaseConfig.URL_STATUS + "/feeds.json", payload.Stringify());
-                await LoadFeedAsync();
-            }
+            Frame.Navigate(typeof(StatusPostPage), "feed");
         }
 
-        private async void CreateStoryBtn_Click(object sender, RoutedEventArgs e)
+        private void CreateStoryBtn_Click(object sender, RoutedEventArgs e)
         {
-            string uploadedUrl = "";
-            string uploadedMime = "";
-            var panel = new StackPanel();
-            var input = new TextBox { PlaceholderText = "Tulis teks story...", AcceptsReturn = true, Height = 70, Margin = new Thickness(0, 0, 0, 8) };
-            var colorBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 8) };
-            colorBox.Items.Add("#7C3AED (Ungu)");
-            colorBox.Items.Add("#0089C9 (Biru BBM)");
-            colorBox.Items.Add("#0D9488 (Toska)");
-            colorBox.Items.Add("#DC2626 (Merah)");
-            colorBox.Items.Add("#D97706 (Amber)");
-            colorBox.SelectedIndex = 0;
-            var mediaStatus = new TextBlock { Text = "Opsional: pilih foto/video", FontSize = 11.5, Foreground = new SolidColorBrush(Colors.Gray), Margin = new Thickness(0, 4, 0, 0) };
-            var pickBtn = new Button { Content = "Pilih Foto / Video Story", HorizontalAlignment = HorizontalAlignment.Stretch };
-            pickBtn.Click += async (s, args) =>
-            {
-                var file = await MediaUploadHelper.PickMediaAsync();
-                if (file == null) return;
-                mediaStatus.Text = "Mengunggah " + file.Name + "...";
-                var res = await MediaUploadHelper.UploadFileAsync(file, "story_" + SessionStore.Pin);
-                if (res.Ok) { uploadedUrl = res.Url; uploadedMime = res.MimeType; mediaStatus.Text = "Terunggah: " + file.Name; }
-                else { mediaStatus.Text = res.Error; }
-            };
-            panel.Children.Add(input);
-            panel.Children.Add(colorBox);
-            panel.Children.Add(pickBtn);
-            panel.Children.Add(mediaStatus);
-
-            var dlg = new ContentDialog { Title = "Buat Story Baru", Content = panel, PrimaryButtonText = "Bagikan", SecondaryButtonText = "Batal" };
-            if (await dlg.ShowAsync() == ContentDialogResult.Primary)
-            {
-                string txt = (input.Text ?? "").Trim();
-                if (string.IsNullOrEmpty(txt) && string.IsNullOrEmpty(uploadedUrl)) return;
-                string hex = (colorBox.SelectedItem?.ToString() ?? "#7C3AED").Split(' ')[0];
-                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                var payload = new JsonObject();
-                payload.SetNamedValue("authorPin", JsonValue.CreateStringValue(SessionStore.Pin));
-                payload.SetNamedValue("authorName", JsonValue.CreateStringValue(SessionStore.Name));
-                payload.SetNamedValue("caption", JsonValue.CreateStringValue(string.IsNullOrEmpty(uploadedUrl) ? ("[BG:" + hex + "] " + txt) : txt));
-                if (!string.IsNullOrEmpty(uploadedUrl))
-                {
-                    if (uploadedMime.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
-                        payload.SetNamedValue("videoUrl", JsonValue.CreateStringValue(uploadedUrl));
-                    else
-                        payload.SetNamedValue("imageUrl", JsonValue.CreateStringValue(uploadedUrl));
-                }
-                payload.SetNamedValue("timestamp", JsonValue.CreateNumberValue(now));
-                await RestClient.PostAsync(FirebaseConfig.URL_STATUS + "/stories.json", payload.Stringify());
-                await LoadStoriesAsync();
-            }
+            Frame.Navigate(typeof(StatusPostPage), "story");
         }
 
         private async void CommentFeedBtn_Click(object sender, RoutedEventArgs e)

@@ -35,6 +35,17 @@ namespace FynzBerryW10M.Services
             catch { }
         }
 
+        public static string ResolveUrl(string relPath)
+        {
+            if (string.IsNullOrWhiteSpace(relPath)) return "";
+            string clean = relPath.Trim().TrimStart('/').Replace("\\", "/");
+            if (PathToUrl.TryGetValue(clean, out string mapped) && !string.IsNullOrWhiteSpace(mapped))
+                return mapped;
+            if (!string.IsNullOrWhiteSpace(_baseUrl))
+                return _baseUrl.TrimEnd('/') + "/" + clean;
+            return "https://fynz-assets.farensme6.workers.dev/" + clean;
+        }
+
         public static async Task SyncManifestAsync()
         {
             try

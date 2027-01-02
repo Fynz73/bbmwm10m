@@ -30,6 +30,7 @@ namespace FynzBerryW10M.Services
         private static readonly Regex DriveIdD = new Regex(@"/d/([a-zA-Z0-9_-]{10,})");
         private static readonly Regex DriveIdParam = new Regex(@"[?&]id=([a-zA-Z0-9_-]{10,})");
         private static readonly Regex AssetTagRegex = new Regex(@"\[asset:([^\]]+)\]", RegexOptions.IgnoreCase);
+        private static readonly Regex AudioDataUriRegex = new Regex(@"(?:\[(?:VOICE|AUDIO)\]\s*)?(data:audio/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)", RegexOptions.IgnoreCase);
         private static readonly Regex DataUriRegex = new Regex(@"(?:\[FOTO\]\s*)?(data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)", RegexOptions.IgnoreCase);
 
         private static readonly HttpClient ImgClient = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
@@ -80,6 +81,16 @@ namespace FynzBerryW10M.Services
                         if (string.IsNullOrEmpty(pm.AudioUrl)) pm.AudioUrl = img;
                     }
                     else pm.ImageUrl = img;
+                }
+            }
+
+            if (text.Contains("data:audio/"))
+            {
+                var am = AudioDataUriRegex.Match(text);
+                if (am.Success)
+                {
+                    if (string.IsNullOrEmpty(pm.AudioUrl)) pm.AudioUrl = am.Groups[1].Value.Trim();
+                    text = text.Replace(am.Groups[0].Value, "").Trim();
                 }
             }
 
@@ -146,7 +157,7 @@ namespace FynzBerryW10M.Services
                 string rel = (m.Groups[1].Value ?? "").Trim().TrimStart('/');
                 if (!string.IsNullOrEmpty(rel))
                 {
-                    string assetUrl = "https://fynz-assets.farensme6.workers.dev/" + rel;
+                    string assetUrl = RemoteAssetHelper.ResolveUrl(rel);
                     if (rel.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) || rel.EndsWith(".webm", StringComparison.OrdinalIgnoreCase))
                     {
                         if (string.IsNullOrEmpty(pm.VideoUrl)) pm.VideoUrl = assetUrl;

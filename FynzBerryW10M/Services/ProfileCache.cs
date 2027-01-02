@@ -21,6 +21,17 @@ namespace FynzBerryW10M.Services
         public string Name { get; set; }
         public string Description { get; set; }
         public string PhotoUrl { get; set; }
+        public string OwnerPin { get; set; } = "";
+        public HashSet<string> MemberPins { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        public bool HasMember(string pin)
+        {
+            if (string.IsNullOrWhiteSpace(pin)) return false;
+            string norm = pin.Trim().ToUpperInvariant();
+            if (!string.IsNullOrEmpty(OwnerPin) && OwnerPin.Trim().Equals(norm, StringComparison.OrdinalIgnoreCase))
+                return true;
+            return MemberPins.Contains(norm);
+        }
     }
 
     public static class ProfileCache
@@ -124,12 +135,47 @@ namespace FynzBerryW10M.Services
                     if (kv.Value.ValueType != JsonValueType.Object) continue;
                     var o = kv.Value.GetObject();
                     string gid = kv.Key;
+                    var members = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    string owner = GetStr(o, "ownerPin", GetStr(o, "creatorPin", GetStr(o, "adminPin", "")));
+                    if (!string.IsNullOrWhiteSpace(owner)) members.Add(owner.Trim().ToUpperInvariant());
+                    foreach (var field in new[] { "members", "participants", "memberPins", "admins" })
+                    {
+                        if (!o.ContainsKey(field)) continue;
+                        var fv = o[field];
+                        if (fv.ValueType == JsonValueType.Object)
+                        {
+                            foreach (var mk in fv.GetObject().Keys)
+                            {
+                                var val = fv.GetObject()[mk];
+                                if (val.ValueType == JsonValueType.Boolean && !val.GetBoolean()) continue;
+                                members.Add(mk.Trim().ToUpperInvariant());
+                            }
+                        }
+                        else if (fv.ValueType == JsonValueType.Array)
+                        {
+                            foreach (var av in fv.GetArray())
+                            {
+                                if (av.ValueType == JsonValueType.String)
+                                    members.Add(av.GetString().Trim().ToUpperInvariant());
+                            }
+                        }
+                        else if (fv.ValueType == JsonValueType.String)
+                        {
+                            foreach (var part in fv.GetString().Split(','))
+                            {
+                                var pt = part.Trim().ToUpperInvariant();
+                                if (!string.IsNullOrEmpty(pt)) members.Add(pt);
+                            }
+                        }
+                    }
                     Groups[gid] = new CachedGroup
                     {
                         GroupId = gid,
                         Name = GetStr(o, "name", GetStr(o, "title", gid)),
                         Description = GetStr(o, "description", GetStr(o, "desc", "")),
-                        PhotoUrl = GetStr(o, "photoUrl", GetStr(o, "avatar", GetStr(o, "icon", GetStr(o, "imageUrl", ""))))
+                        PhotoUrl = GetStr(o, "photoUrl", GetStr(o, "avatar", GetStr(o, "icon", GetStr(o, "imageUrl", "")))),
+                        OwnerPin = owner,
+                        MemberPins = members
                     };
                 }
             }
